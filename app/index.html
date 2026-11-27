@@ -1373,13 +1373,21 @@ $('#ns').onchange = e => { st.ns = e.target.value; save('ns', st.ns); go(st.view
 
 /* ================= avvio ================= */
 function drawIcon() {
-  const c = el('canvas', { width: 256, height: 256 }), x = c.getContext('2d');
-  x.fillStyle = '#e9eaec'; x.fillRect(0, 0, 256, 256);
-  x.fillStyle = '#111214'; x.beginPath(); x.arc(128, 128, 100, 0, Math.PI * 2); x.fill();
-  x.strokeStyle = '#ff4f00'; x.lineWidth = 14; x.lineCap = 'round';
-  x.beginPath(); x.arc(128, 128, 62, 0, Math.PI * 2); x.stroke();
-  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 7; x.beginPath(); x.moveTo(128 + Math.cos(a) * 20, 128 + Math.sin(a) * 20); x.lineTo(128 + Math.cos(a) * 82, 128 + Math.sin(a) * 82); x.stroke(); }
-  x.fillStyle = '#ff4f00'; x.beginPath(); x.arc(128, 128, 16, 0, Math.PI * 2); x.fill();
+  const c = el('canvas', { width: 256, height: 256 }), x = c.getContext('2d'), k = 0.25;
+  x.fillStyle = '#141517'; x.beginPath(); x.roundRect(100 * k, 100 * k, 824 * k, 824 * k, 185 * k); x.fill();
+  const poly = (pts, col) => { x.fillStyle = col; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a * k, b * k) : x.moveTo(a * k, b * k))); x.closePath(); x.fill(); };
+  const OR = ['#ff4f00', '#b03400', '#d64200'], AL = ['#e9eaec', '#96999f', '#bec0c5'], GR = ['#7a7f87', '#4a4e55', '#5c6068'];
+  const s = 112, t = 40, inset = 0.88, y0 = 512 - s - t / 2 + 10;
+  const cells = []; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) cells.push([a, b]);
+  cells.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1]) || p[0] - q[0]);
+  for (const [gx, gy] of cells) {
+    const raised = gx === 2 && gy === 0, h = raised ? 120 : 0;
+    const [top, l, r] = raised ? OR : (gx + gy) % 2 === 0 ? AL : GR;
+    const cx = 512 + (gx - gy) * s, cy = y0 + (gx + gy) * s / 2 - h, w = s * inset, hh = s / 2 * inset, th = t + h;
+    poly([[cx - w, cy], [cx, cy + hh], [cx, cy + hh + th], [cx - w, cy + th]], l);
+    poly([[cx, cy + hh], [cx + w, cy], [cx + w, cy + th], [cx, cy + hh + th]], r);
+    poly([[cx, cy - hh], [cx + w, cy], [cx, cy + hh], [cx - w, cy]], top);
+  }
   return c.toDataURL('image/png');
 }
 function gate(title, text, btn, fn) {
