@@ -226,7 +226,7 @@ function log(t, cls) {
   if (cls === 'err' && con.hidden) $('#conToggle').classList.add('warn');
 }
 function pre() {
-  let p = 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/go/bin"; ';
+  let p = 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin:/snap/bin:$HOME/go/bin"; ';
   if (st.kc) p += 'export KUBECONFIG=' + (st.kc.startsWith('~/') ? '"$HOME"/' + q(st.kc.slice(2)) : q(st.kc)) + '; ';
   return p;
 }
@@ -761,7 +761,7 @@ const CLIS = [
   ['gcloud', 'gcloud', 'GKE', 'brew install --cask gcloud-cli'],
   ['gke-gcloud-auth-plugin', 'gke-gcloud-auth-plugin', 'GKE', 'gcloud components install gke-gcloud-auth-plugin --quiet'],
 ];
-const BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
+let BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
 async function rawExec(script, timeout = 30000) { try { return await D.childProcess.exec(script, { timeout }); } catch (e) { return { code: -1, stdout: '', stderr: e.message }; } }
 async function checkClis() {
   const bins = CLIS.map(c => c[1]);
@@ -876,7 +876,7 @@ function selTerm(i) {
 }
 async function newTerm() {
   // shell di login (legge .zprofile/.zshrc) con i percorsi di Homebrew sempre presenti
-  const LOGIN = pre() + 'cd "$HOME"; exec "${SHELL:-/bin/zsh}" -l';
+  const LOGIN = pre() + 'cd "$HOME"; exec "${SHELL:-$(command -v zsh || echo /bin/bash)}" -l';
   const host = el('div', { className: 'tpane' });
   $('#tpanes').append(host);
   const s = { host, title: 'Terminale ' + (++termSeq) };
@@ -1398,6 +1398,7 @@ function gate(title, text, btn, fn) {
 async function start() {
   $('#gate').hidden = true; $('header').hidden = false; $('#app').hidden = false; con.hidden = load('con') !== '1'; st.started = true;
   buildNav();
+  if ((await D.os.platform().catch(() => '')) === 'linux') BREW_DIRS = ['/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin', '/snap/bin'];
   setStatus('connessione…', true);
   const v = await sh(['kubectl', 'version', '--client', '-o', 'json'], { quiet: 'auto' });
   if (v.code !== 0) { log('kubectl non trovato. Installalo (brew install kubectl) e premi Aggiorna.', 'err'); con.hidden = false; }

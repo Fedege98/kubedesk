@@ -19,7 +19,7 @@ const ptys = new Map();
 const aborts = new Map();
 
 // Le app avviate dal Finder hanno un PATH minimo: aggiungo le cartelle di Homebrew.
-process.env.PATH = [...new Set([...(process.env.PATH || '').split(':'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])]
+process.env.PATH = [...new Set([...(process.env.PATH || '').split(':'), '/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin', '/snap/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])]
   .filter(Boolean).join(':');
 
 const expand = p => {
@@ -84,7 +84,7 @@ ipcMain.handle('proc-stdin-end', (e, id) => { const p = procs.get(id); if (p) p.
 ipcMain.on('pty-spawn', (e, id, file, args, o = {}) => {
   if (!pty) { send('pty', { id, type: 'error', message: 'ENOSYS: node-pty non disponibile' }); return; }
   try {
-    const p = pty.spawn(file || process.env.SHELL || '/bin/zsh', (args && args.length) ? args : (file ? [] : ['-l']), {
+    const p = pty.spawn(file || process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'), (args && args.length) ? args : (file ? [] : ['-l']), {
       name: 'xterm-256color', cols: o.cols || 100, rows: o.rows || 30, cwd: o.cwd ? expand(o.cwd) : HOME,
       env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(o.env || {}) },
     });

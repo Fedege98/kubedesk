@@ -1,0 +1,6 @@
+node_modules
+dist
+dist-linux
+app/vendor
+.git
+.DS_Store

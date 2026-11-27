@@ -2,11 +2,14 @@
 
 <h1 align="center">KubeDesk</h1>
 
-<p align="center">Console desktop per macOS per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
+<p align="center">Console desktop per macOS e Linux per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
 
 <p align="center">
   <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-arm64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Apple_Silicon-111214?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac con chip Apple"></a>
   <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Intel-5d6066?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac Intel"></a>
+  <br>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.AppImage"><img src="https://img.shields.io/badge/Scarica_per_Linux-AppImage-ff4f00?style=for-the-badge&logo=linux&logoColor=white" alt="Scarica per Linux (AppImage)"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.deb"><img src="https://img.shields.io/badge/Scarica_per_Linux-.deb-ff4f00?style=for-the-badge&logo=debian&logoColor=white" alt="Scarica per Linux (.deb)"></a>
 </p>
 
 <p align="center">
@@ -15,12 +18,29 @@
 
 ## Installazione
 
+### macOS
+
 1. Scarica il `.dmg` per il tuo Mac (menu Apple → *Informazioni su questo Mac*: "Chip Apple" o "Intel").
 2. Aprilo e trascina **KubeDesk** in *Applicazioni*.
 3. Al primo avvio: tasto destro sull'app → **Apri** → **Apri** (l'app non è firmata da Apple).
 4. Se macOS dice che è "danneggiata", esegui una volta nel Terminale: `xattr -cr /Applications/KubeDesk.app`
 
 Per una versione precedente: `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` (cambia il numero di versione).
+
+### Linux
+
+- **AppImage** (qualsiasi distribuzione):
+  ```bash
+  chmod +x KubeDesk-x64.AppImage
+  ./KubeDesk-x64.AppImage
+  ```
+  Su Ubuntu 22.04 e successive può servire `sudo apt install libfuse2`.
+- **.deb** (Debian, Ubuntu e derivate):
+  ```bash
+  sudo apt install ./KubeDesk-x64.deb
+  ```
+
+Su Linux l'app cerca le CLI in `/usr/local/bin`, `/usr/bin`, `/home/linuxbrew/.linuxbrew/bin` e `/snap/bin`.
 
 ## Cosa fa
 
@@ -68,6 +88,19 @@ L'app non è firmata con un certificato Apple Developer, quindi macOS la blocca 
 Per distribuirla senza questi passaggi serve un account Apple Developer: imposta `mac.identity`
 in `package.json` e la notarizzazione di electron-builder.
 
+## Compilare per Linux con Docker
+
+Il `Dockerfile` compila AppImage e `.deb` dentro un container, senza installare Node.js o altri strumenti:
+
+```bash
+docker build --target out --output dist-linux .
+```
+
+I pacchetti compaiono in `dist-linux/`. Su un Mac con chip Apple ottieni pacchetti arm64; per quelli x64
+aggiungi `--platform linux/amd64` (più lento, perché emulato).
+
+Senza Docker, su una macchina Linux: `npm install && npm run dist:linux`.
+
 ## Chat con Claude
 
 Fuori dall'app Claude la chat usa una **chiave API Anthropic** (console.anthropic.com):
@@ -76,8 +109,8 @@ di macOS; le richieste sono a carico di chi la usa. Il modello si può cambiare 
 
 ## Pubblicarla su GitHub
 
-Il workflow `.github/workflows/release.yml` compila il `.dmg` su GitHub per Mac Apple Silicon (`macos-15`)
-e Intel (`macos-15-intel`) e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
+Il workflow `.github/workflows/release.yml` compila su GitHub il `.dmg` per Mac Apple Silicon (`macos-15`)
+e Intel (`macos-15-intel`) e l'AppImage e il `.deb` per Linux (`ubuntu-latest`), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
 I file hanno nomi fissi (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), così i pulsanti in cima a questo README
 scaricano sempre l'ultima versione.
 

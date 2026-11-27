@@ -1,5 +1,6 @@
-# Compila il .dmg per Mac Apple Silicon e Intel e lo pubblica in una Release di GitHub.
-# Parte quando fai push di un tag che inizia con "v" (es. v1.0.1).
+# Compila KubeDesk per macOS (Apple Silicon e Intel) e Linux (AppImage e .deb)
+# e pubblica i file in una Release di GitHub.
+# Parte quando fai push di un tag che inizia con "v" (es. v1.0.3).
 name: Release
 
 on:
@@ -13,8 +14,15 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]   # macos-15 = Apple Silicon, macos-15-intel = Intel
+        include:
+          - os: macos-15          # Mac Apple Silicon
+            target: --mac dmg
+          - os: macos-15-intel    # Mac Intel
+            target: --mac dmg
+          - os: ubuntu-latest     # Linux x64
+            target: --linux AppImage deb
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -25,14 +33,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: npm install
-      - run: npx electron-builder --mac dmg --publish never
+      - run: npm ci
+      - run: npx electron-builder ${{ matrix.target }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
       - uses: actions/upload-artifact@v4
         with:
-          name: dmg-${{ matrix.os }}
-          path: dist/*.dmg
+          name: pkg-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
 
   release:
     needs: build
@@ -41,13 +52,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: dmg
+          path: pkg
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          files: dmg/*.dmg
+          files: pkg/*
           generate_release_notes: true
           body: |
-            Scarica `KubeDesk-arm64.dmg` per i Mac con chip Apple, `KubeDesk-x64.dmg` per i Mac Intel.
-            L'app non è firmata: al primo avvio tasto destro → Apri.
-            Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
+            **macOS**: `KubeDesk-arm64.dmg` per i Mac con chip Apple, `KubeDesk-x64.dmg` per i Mac Intel.
+            App non firmata: al primo avvio tasto destro → Apri. Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
+
+            **Linux**: `KubeDesk-x64.AppImage` (rendilo eseguibile con `chmod +x` e avvialo) oppure `KubeDesk-x64.deb` (`sudo apt install ./KubeDesk-x64.deb`).

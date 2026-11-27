@@ -8,7 +8,8 @@
   "scripts": {
     "postinstall": "node scripts/copy-vendor.js && electron-builder install-app-deps",
     "start": "electron .",
-    "dist": "electron-builder --mac dmg"
+    "dist": "electron-builder --mac dmg",
+    "dist:linux": "electron-builder --linux AppImage deb"
   },
   "dependencies": {
     "node-pty": "^1.1.0-beta1",
@@ -40,6 +41,22 @@
     "dmg": {
       "title": "KubeDesk",
       "artifactName": "KubeDesk-${arch}.${ext}"
+    },
+    "artifactName": "KubeDesk-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "synopsis": "Console desktop per cluster Kubernetes",
+      "maintainer": "Federico Gemmo <Fedege98@users.noreply.github.com>"
     }
-  }
+  },
+  "author": {
+    "name": "Federico Gemmo",
+    "email": "Fedege98@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/Fedege98/kubedesk"
 }
