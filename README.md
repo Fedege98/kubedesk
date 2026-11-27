@@ -1,9 +1,36 @@
-# KubeDesk
+<p align="center"><img src="build/icon.png" width="128" alt="KubeDesk"></p>
 
-Console desktop per macOS per gestire cluster Kubernetes (kind, EKS, AKS, GKE o qualsiasi kubeconfig):
-risorse, Helm, terminale, shell nei pod, port-forward, monitoraggio, Prometheus/Grafana e una chat con Claude.
+<h1 align="center">KubeDesk</h1>
 
-## Requisiti sul Mac
+<p align="center">Console desktop per macOS per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
+
+<p align="center">
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-arm64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Apple_Silicon-111214?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac con chip Apple"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Intel-5d6066?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac Intel"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest">Ultima versione</a> · <a href="https://github.com/Fedege98/kubedesk/releases">Tutte le versioni</a>
+</p>
+
+## Installazione
+
+1. Scarica il `.dmg` per il tuo Mac (menu Apple → *Informazioni su questo Mac*: "Chip Apple" o "Intel").
+2. Aprilo e trascina **KubeDesk** in *Applicazioni*.
+3. Al primo avvio: tasto destro sull'app → **Apri** → **Apri** (l'app non è firmata da Apple).
+4. Se macOS dice che è "danneggiata", esegui una volta nel Terminale: `xattr -cr /Applications/KubeDesk.app`
+
+Per una versione precedente: `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` (cambia il numero di versione).
+
+## Cosa fa
+
+Risorse del cluster (pod, deployment, service, ingress, secret…), release e catalogo Helm, terminale integrato,
+shell nei pod, port-forward, monitoraggio di CPU e memoria, Prometheus e Grafana, una chat con Claude che legge
+il cluster, e la gestione di cluster kind ed EKS/AKS/GKE.
+
+## Sviluppo
+
+### Requisiti sul Mac
 
 - **Node.js 20 o successivo** (`brew install node`)
 - **Xcode Command Line Tools** (`xcode-select --install`): servono per compilare il terminale (`node-pty`)

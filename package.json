@@ -22,14 +22,24 @@
   "build": {
     "appId": "dev.kubedesk.app",
     "productName": "KubeDesk",
-    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
-    "asarUnpack": ["node_modules/node-pty/**"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
     "mac": {
       "category": "public.app-category.developer-tools",
       "target": "dmg",
       "icon": "build/icon.png",
       "identity": null
     },
-    "dmg": { "title": "KubeDesk" }
+    "dmg": {
+      "title": "KubeDesk",
+      "artifactName": "KubeDesk-${arch}.${ext}"
+    }
   }
 }

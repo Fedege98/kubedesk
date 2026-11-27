@@ -44,6 +44,6 @@ jobs:
           files: dmg/*.dmg
           generate_release_notes: true
           body: |
-            Scarica il file `-arm64.dmg` per i Mac con chip Apple, l'altro per i Mac Intel.
+            Scarica `KubeDesk-arm64.dmg` per i Mac con chip Apple, `KubeDesk-x64.dmg` per i Mac Intel.
             L'app non è firmata: al primo avvio tasto destro → Apri.
             Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
