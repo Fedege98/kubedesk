@@ -76,18 +76,49 @@ di macOS; le richieste sono a carico di chi la usa. Il modello si può cambiare 
 
 ## Pubblicarla su GitHub
 
-Il workflow `.github/workflows/release.yml` compila il `.dmg` per Mac Apple Silicon e Intel e lo pubblica
-nelle *Releases* ogni volta che fai push di un tag `v…`.
+Il workflow `.github/workflows/release.yml` compila il `.dmg` su GitHub per Mac Apple Silicon (`macos-15`)
+e Intel (`macos-15-intel`) e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
+I file hanno nomi fissi (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), così i pulsanti in cima a questo README
+scaricano sempre l'ultima versione.
 
-Nuova versione:
+### Nuova versione
 
 ```bash
-npm version patch          # 1.0.0 → 1.0.1, crea commit e tag v1.0.1
-git push --follow-tags
+git add .
+git commit -m "Descrizione delle modifiche"
+npm version patch          # 1.0.1 → 1.0.2: aggiorna package.json, fa il commit e crea il tag
+git push --follow-tags     # parte la compilazione (circa 10 minuti)
+gh run watch
 ```
 
-Dopo circa 10 minuti i due `.dmg` sono in `https://github.com/<utente>/kubedesk/releases/latest`.
-Chi la scarica segue i passaggi di "Primo avvio".
+`npm version minor` passa a 1.1.0, `npm version major` a 2.0.0. Usa sempre `npm version`: il numero nel
+`package.json` e quello del tag devono coincidere.
+
+### Link
+
+| Cosa | Link |
+|---|---|
+| Ultima versione | `https://github.com/Fedege98/kubedesk/releases/latest` |
+| Versione precisa | `https://github.com/Fedege98/kubedesk/releases/tag/v1.0.1` |
+| Download diretto di una versione | `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` |
+| Tutte le versioni | `https://github.com/Fedege98/kubedesk/releases` |
+
+### Se la compilazione fallisce
+
+```bash
+gh run list                  # elenco delle compilazioni
+gh run view --log-failed     # errore dell'ultima compilazione fallita
+```
+
+Dopo aver corretto e caricato il codice, ricrea il tag per ripartire (esempio con v1.0.1):
+
+```bash
+git tag -d v1.0.1 && git push origin :refs/tags/v1.0.1
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+Il workflow usa Python 3.11: `node-gyp`, che compila il terminale (`node-pty`), ha bisogno del modulo
+`distutils`, rimosso da Python 3.12.
 
 ## Struttura
 
@@ -101,5 +132,11 @@ Chi la scarica segue i passaggi di "Primo avvio".
 
 ## Se `npm install` fallisce su node-pty
 
-Controlla di avere gli Xcode Command Line Tools. Se l'errore persiste, prova la versione più recente:
-`npm install node-pty@latest`.
+- **`ModuleNotFoundError: No module named 'distutils'`**: il tuo Python è 3.12 o successivo. Installa setuptools
+  (`pip3 install setuptools`) oppure usa Python 3.11:
+  ```bash
+  brew install python@3.11
+  npm_config_python=$(brew --prefix python@3.11)/bin/python3.11 npm install
+  ```
+- **Errori di compilazione (make, clang)**: installa gli Xcode Command Line Tools con `xcode-select --install`.
+- Se l'errore persiste, prova la versione più recente: `npm install node-pty@latest`.
