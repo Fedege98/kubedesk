@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KubeDesk</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: console operativa, asciutta e precisa, come Rancher ma più leggera.
+   IDEA: il frontale di uno strumento: letture chiare, una sola lancetta arancione per ciò che va guardato.
+   PICTURE: la tabella viva delle risorse e la panoramica del cluster, a tutta area.
+   COLOUR and TYPE: alluminio #e9eaec, nero, arancio #ff4f00; Geist + Geist Mono.
+   LAYOUT: barra di controllo, barra laterale per gruppi, area di lavoro, console richiudibile. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1c1d20);--side:light-dark(#dfe0e3,#101113);--ink:light-dark(#111214,#e9eaec);--mute:light-dark(#5d6066,#9a9ca3);--rule:light-dark(#cfd1d5,#2c2e33);--acc:#ff4f00;--ok:light-dark(#111214,#e9eaec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,-apple-system,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+pre,code,.m{font-family:"Geist Mono",ui-monospace,Menlo,monospace}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:34px;padding:0 13px;border:1px solid var(--rule);background:var(--panel);border-radius:8px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.warn{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--rule))}
+button.sm{min-height:28px;padding:0 9px;font-size:13px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select,input[type=text],input[type=number],input[type=search]{min-height:34px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);font-size:14px}
+textarea{width:100%;padding:12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel);font:13px/1.5 "Geist Mono",ui-monospace,Menlo,monospace;resize:vertical}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule)}
+.brand{font-weight:600;font-size:18px;display:flex;align-items:center;gap:8px;margin-right:6px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.field{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.field select{min-width:150px;color:var(--ink)}
+#q{width:200px}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--rule);color:var(--mute)}
+.chip.on{color:var(--ink)}.chip.off{color:var(--acc);border-color:var(--acc)}
+.grow{flex:1}
+#app{flex:1;display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0}
+aside{background:var(--side);border-right:1px solid var(--rule);overflow:auto;padding:10px 8px 20px}
+aside h4{margin:14px 10px 4px;font-size:12px;font-weight:500;color:var(--mute)}
+aside button{display:block;width:100%;text-align:left;border:0;background:none;min-height:32px;padding:0 10px;border-radius:7px;font-size:14px}
+aside button[aria-current=true]{background:var(--panel);font-weight:500;box-shadow:inset 3px 0 0 var(--acc)}
+#app.chat{grid-template-columns:210px minmax(0,1fr) minmax(320px,410px)}
+#chat{border-left:1px solid var(--rule);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+#chat .ch{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--rule)}
+#chat .ch b{font-size:15px;display:flex;align-items:center;gap:7px}#chat .ch b i{width:8px;height:8px;border-radius:50%;background:var(--acc)}
+#chatLog{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;max-width:88%;background:var(--ink);color:var(--bg);padding:8px 12px;border-radius:12px 12px 2px 12px;white-space:pre-wrap}
+.msg.assistant .tx{white-space:pre-wrap}
+.msg pre{margin:6px 0;background:#0c0d0f;color:#d6d8dc;padding:8px 10px;border-radius:8px;font-size:12px;overflow-x:auto;white-space:pre}
+.msg .err{color:var(--acc);font-size:13px;margin-top:4px}
+.msg .think{color:var(--mute)}
+.act-line{font:12px/1.4 "Geist Mono",ui-monospace,Menlo,monospace;color:var(--mute);padding-left:10px;border-left:2px solid var(--rule)}
+.sug{border:1px solid var(--acc);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.sug code{font-size:12px;overflow-wrap:anywhere}.sug pre{margin:0;max-height:200px;overflow:auto;background:#0c0d0f;color:#d6d8dc;padding:8px;border-radius:6px;font-size:12px;white-space:pre-wrap}
+.sug .k{font-size:12px;color:var(--acc);font-weight:500}
+.starters{display:flex;flex-direction:column;gap:6px}.starters button{text-align:left;white-space:normal;padding:6px 10px;min-height:0;font-size:13px}
+#chatForm{border-top:1px solid var(--rule);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#chatIn{min-height:64px;max-height:200px;font:14px/1.45 Geist,system-ui,sans-serif;resize:none}
+@media(max-width:1000px){#app.chat{grid-template-columns:210px minmax(0,1fr)}#chat{position:fixed;right:0;top:0;bottom:0;width:min(410px,100%);z-index:8;box-shadow:-8px 0 24px rgb(0 0 0/.3)}}
+.chart{position:relative;height:250px;background:var(--panel);border:1px solid var(--rule);border-radius:10px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%}
+.chart text{font:11px Geist,system-ui,sans-serif;fill:var(--mute)}
+.chart .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:6px 8px;border-radius:6px;white-space:nowrap;z-index:2;line-height:1.45}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 2px 0;font-size:12px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:5px;max-width:100%;overflow-wrap:anywhere}.legend i{width:10px;height:3px;border-radius:2px;flex:none}
+.bars{display:flex;flex-direction:column;gap:6px;background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.bar{display:grid;grid-template-columns:minmax(90px,160px) minmax(0,1fr) 84px;gap:10px;align-items:center;font-size:13px}
+.bar .t{height:8px;border-radius:4px;background:var(--rule);overflow:hidden}.bar .t i{display:block;height:100%;background:var(--ink)}
+.bar b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.spark{display:block;width:90px;height:22px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:30px;font-size:13px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+#mainCol{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+main{flex:1;overflow:auto;padding:14px 18px 24px}
+#termHost{flex:1;display:flex;flex-direction:column;min-height:0;background:#0c0d0f}
+#ttabs{display:flex;gap:2px;align-items:center;padding:6px 8px 0;background:var(--side);border-bottom:1px solid var(--rule);overflow-x:auto}
+#ttabs .tt{display:flex;align-items:center;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;min-height:32px;padding:0 4px 0 12px;font-size:13px;color:var(--mute);gap:4px;flex:none;max-width:240px}
+#ttabs .tt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ttabs .tt[aria-selected=true]{background:#0c0d0f;color:#e9eaec;border-color:var(--rule)}
+#ttabs .tt.dead span{text-decoration:line-through}
+#ttabs .tt i{font-style:normal;padding:2px 7px;border-radius:5px;cursor:pointer}#ttabs .tt i:hover{background:color-mix(in srgb,var(--acc) 30%,transparent)}
+#ttabs .add{border:0;background:none;min-height:30px;font-size:13px;color:var(--mute)}
+#tpanes{flex:1;position:relative;min-height:0}
+.tpane{position:absolute;inset:0;padding:8px 10px}
+.tpane.flat{display:flex;flex-direction:column;gap:8px}
+.vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-bottom:12px}
+.vh h2{margin:0;font-size:22px;font-weight:600;line-height:1.1}
+.vh .count{color:var(--mute);font-size:13px}
+.err{color:var(--acc);font-size:13px;margin:0 0 10px;white-space:pre-wrap}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+th{text-align:left;font-weight:500;font-size:12px;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--rule);font-size:13.5px;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.m{font-size:13px;overflow-wrap:anywhere}
+td.w{max-width:420px;overflow-wrap:anywhere}
+td.act{text-align:right;white-space:nowrap}td.act button{margin-left:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--ok);vertical-align:1px}
+.dot.bad{background:var(--acc)}.dot.wait{background:transparent;border:1.5px solid var(--mute)}
+.empty{padding:26px 12px;text-align:center;color:var(--mute)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.card .k{font-size:13px;color:var(--mute)}
+.card .v{font-size:30px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.card .s{font-size:13px;color:var(--mute)}.card .s b{color:var(--acc);font-weight:500}
+.card h3{margin:0 0 4px;font-size:16px;font-weight:600}.card p{margin:0 0 12px;color:var(--mute);font-size:13px}
+.sec{margin:22px 0 8px;font-size:15px;font-weight:600}
+.meter{display:flex;align-items:center;gap:8px;min-width:150px}
+.meter .t{flex:1;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
+.meter .t i{display:block;height:100%;background:var(--ink)}.meter .t i.hi{background:var(--acc)}
+.meter span{font-size:12px;width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input[type=text],.row input[type=search]{flex:1;min-width:140px}
+ul.kl{list-style:none;margin:12px 0 0;padding:0}
+ul.kl li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--rule)}ul.kl li span{flex:1;overflow-wrap:anywhere}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+a{color:inherit}
+#console{height:120px;overflow:auto;border-top:1px solid var(--rule);background:light-dark(#111214,#0c0d0f);color:#c9cbd0;font:12px/1.55 "Geist Mono",ui-monospace,Menlo,monospace;padding:6px 16px}
+#console .cmd{color:#fff}#console .err{color:#ff8a5c;margin:0}#console .ok{color:#9a9ca3}
+#gate{flex:1;display:grid;place-items:center;padding:24px}
+#gate .card{max-width:470px}#gate h2{margin:0 0 8px;font-size:28px;line-height:1.1;font-weight:600}
+#dlg{position:fixed;inset:0;background:rgb(0 0 0/.5);display:grid;place-items:center;padding:20px;z-index:10}
+#dlg .box{background:var(--panel);border:1px solid var(--rule);border-radius:12px;width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column}
+#dlg .box.wide{width:min(1240px,100%);height:88vh}
+#dlg .hd{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--rule)}
+#dlg .hd b{flex:1;font-weight:600;overflow-wrap:anywhere}
+#dlg .bd{padding:14px 16px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+#dlg .bd>pre{margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#dlg .ft{display:flex;justify-content:flex-end;gap:8px;padding:11px 16px;border-top:1px solid var(--rule)}
+#dlg textarea{flex:1;min-height:300px}
+pre.logs,.term{flex:1;min-height:300px;margin:0;background:#0c0d0f;color:#d6d8dc;border-radius:8px;padding:10px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.term{padding:6px;white-space:normal}
+.frow{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
+.frow>span{color:var(--mute)}
+.mlist{display:flex;flex-direction:column;gap:6px}.mlist button{text-align:left}
+.hint{font-size:13px;color:var(--mute);margin:0}
+/* xterm essentials (stylesheet inlined) */
+.xterm{position:relative;user-select:none;cursor:text;height:100%}
+.xterm.focus,.xterm:focus{outline:none}
+.xterm .xterm-helpers{position:absolute;top:0;z-index:5}
+.xterm .xterm-helper-textarea{padding:0;border:0;margin:0;position:absolute;opacity:0;left:-9999em;top:0;width:0;height:0;z-index:-5;white-space:nowrap;overflow:hidden;resize:none}
+.xterm .composition-view{display:none;position:absolute;white-space:nowrap;z-index:1}
+.xterm .xterm-viewport{background-color:#0c0d0f;overflow-y:scroll;cursor:default;position:absolute;right:0;left:0;top:0;bottom:0}
+.xterm .xterm-screen{position:relative}.xterm .xterm-screen canvas{position:absolute;left:0;top:0}
+.xterm .xterm-scroll-area{visibility:hidden}
+.xterm-char-measure-element{display:inline-block;visibility:hidden;position:absolute;top:0;left:-9999em;line-height:normal}
+.xterm .xterm-accessibility,.xterm .xterm-message{position:absolute;left:0;top:0;bottom:0;right:0;z-index:10;color:transparent;pointer-events:none}
+.xterm .live-region{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.xterm-dim{opacity:.5}.xterm-underline-1{text-decoration:underline}
+[hidden]{display:none!important}
+@media(max-width:760px){#app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}aside{display:flex;gap:4px;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--rule)}aside h4{display:none}aside button{width:auto;flex:none}.cols{grid-template-columns:1fr}.frow{grid-template-columns:1fr}#q{width:100%}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}.stack td.act{padding-inline-start:10px}.stack td.act::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header hidden>
+  <div class="brand"><i></i>KubeDesk</div>
+  <label class="field">Contesto <select id="ctx"><option value="">—</option></select></label>
+  <label class="field">Namespace <select id="ns"><option value="*">tutti</option></select></label>
+  <input type="search" id="q" placeholder="Filtra per nome…" aria-label="Filtra">
+  <span class="chip" id="status">non connesso</span>
+  <span class="grow"></span>
+  <button id="conToggle">Console</button>
+  <button id="chatToggle" hidden>Chiedi a Claude</button>
+  <button id="refresh">Aggiorna</button>
+</header>
+
+<section id="gate" hidden>
+  <div class="card">
+    <h2 id="gateTitle">KubeDesk</h2>
+    <p id="gateText">Gestisci i tuoi cluster Kubernetes, kind compresi, dal desktop.</p>
+    <button class="pri" id="gateBtn" hidden></button>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <aside id="nav"></aside>
+  <div id="mainCol">
+    <main id="view"></main>
+    <section id="termHost" hidden>
+      <div id="ttabs" role="tablist"></div>
+      <div id="tpanes"></div>
+    </section>
+  </div>
+  <section id="chat" hidden>
+    <div class="ch"><b><i></i>Claude</b><span class="hint" id="chatCtx"></span><span class="grow"></span><button class="sm" id="chatKey" hidden>Chiave API</button><button class="sm" id="chatNew">Nuova chat</button><button class="sm" id="chatClose" aria-label="Chiudi chat">✕</button></div>
+    <div id="chatLog"></div>
+    <form id="chatForm">
+      <textarea id="chatIn" placeholder="Chiedi qualcosa sul cluster…" aria-label="Messaggio per Claude"></textarea>
+      <div class="row"><span class="hint">Invio per inviare, Maiusc+Invio per andare a capo</span><span class="grow"></span><button type="button" id="chatStop" hidden>Stop</button><button type="submit" class="pri" id="chatSend">Invia</button></div>
+    </form>
+  </section>
+</div>
+<div id="console" hidden aria-live="polite"></div>
+
+<div id="dlg" hidden><div class="box" role="dialog" aria-modal="true">
+  <div class="hd"><b id="dTitle"></b><button class="sm" id="dClose" aria-label="Chiudi">✕</button></div>
+  <div class="bd" id="dBody"></div>
+  <div class="ft" id="dBtns"></div>
+</div></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const load = k => { try { return localStorage.getItem('kd_' + k); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem('kd_' + k, v); } catch {} };
+const st = { ctx: '', ns: load('ns') || '*', kc: load('kc') || '', view: load('view') || 'overview', filter: '', started: false };
+let D = null, S = null, mClose = null;
+const con = $('#console');
+function el(tag, props = {}, kids = []) { const e = document.createElement(tag); Object.assign(e, props); for (const k of [].concat(kids)) if (k != null) e.append(k); return e; }
+
+/* ================= comandi ================= */
+function log(t, cls) {
+  const d = el('div', { className: cls || '', textContent: t });
+  con.appendChild(d); while (con.children.length > 600) con.firstChild.remove();
+  con.scrollTop = con.scrollHeight;
+  if (cls === 'err' && con.hidden) $('#conToggle').classList.add('warn');
+}
+function pre() {
+  let p = 'export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/go/bin"; ';
+  if (st.kc) p += 'export KUBECONFIG=' + (st.kc.startsWith('~/') ? '"$HOME"/' + q(st.kc.slice(2)) : q(st.kc)) + '; ';
+  return p;
+}
+const line = a => a.map(q).join(' ');
+const kA = a => ['kubectl', ...(st.ctx ? ['--context', st.ctx] : []), ...a];
+const hA = a => ['helm', ...(st.ctx ? ['--kube-context', st.ctx] : []), ...a];
+// quiet: false = mostra comando e output, true = solo errori, 'auto' = niente
+async function sh(args, { input, quiet = true, timeout = 900000 } = {}) {
+  if (quiet === false) log('$ ' + args.join(' '), 'cmd');
+  try {
+    const r = await D.childProcess.exec(pre() + line(args), { input, timeout });
+    if (r.code !== 0 && quiet !== 'auto') log((r.stderr || r.stdout || 'exit ' + r.code).trim(), 'err');
+    else if (quiet === false && r.stdout.trim()) log(r.stdout.trim(), 'ok');
+    return r;
+  } catch (e) { if (quiet !== 'auto') log(e.message, 'err'); return { code: -1, stdout: '', stderr: e.message }; }
+}
+const kc = (a, o) => sh(kA(a), o);
+const helm = (a, o) => sh(hA(a), o);
+function stream(args, onData, onExit) {
+  const p = D.childProcess.spawn(pre() + 'exec ' + line(args), [], { shell: true });
+  p.stdout.on('data', onData); p.stderr.on('data', onData);
+  p.on('exit', c => onExit && onExit(c)); p.on('error', e => onData('\n' + e.message + '\n'));
+  return p;
+}
+const nsArgs = () => st.ns === '*' ? ['-A'] : ['-n', st.ns];
+const json = (r, d) => { if (r.code !== 0) return d; try { return JSON.parse(r.stdout); } catch { return d; } };
+async function withValues(text, fn) {
+  if (!text.trim()) return fn([]);
+  const dir = (await D.os.tmpdir()).replace(/\/$/, '');
+  const path = dir + '/kubedesk-values-' + Date.now() + '.yaml';
+  await D.fs.writeFile(path, text, 'utf8');
+  try { return await fn(['-f', path]); } finally { D.fs.rm(path, { force: true }).catch(() => {}); }
+}
+
+/* ================= utilità ================= */
+function age(ts) {
+  if (!ts) return '';
+  const s = Math.max(0, (Date.now() - Date.parse(ts)) / 1000);
+  return s < 60 ? Math.floor(s) + 's' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd';
+}
+function setStatus(text, ok) { const c = $('#status'); c.textContent = text; c.className = 'chip ' + (ok ? 'on' : 'off'); }
+const dot = (t, c) => ({ t, c });
+function podState(i) {
+  const s = i.status || {}, cs = s.containerStatuses || [];
+  let t = s.phase || '';
+  for (const c of cs) { const w = c.state && (c.state.waiting || c.state.terminated); if (w && w.reason && !(c.state.terminated && s.phase === 'Succeeded')) t = w.reason; }
+  if (i.metadata.deletionTimestamp) t = 'Terminating';
+  const ready = cs.filter(c => c.ready).length, total = (i.spec.containers || []).length;
+  const c = (t === 'Running' && ready === total) || t === 'Succeeded' || t === 'Completed' ? '' : /Pending|ContainerCreating|PodInitializing|Terminating/.test(t) ? 'wait' : 'bad';
+  return { t, c, ready, total, restarts: cs.reduce((a, x) => a + (x.restartCount || 0), 0) };
+}
+const isNodeReady = n => (n.status.conditions || []).some(c => c.type === 'Ready' && c.status === 'True');
+const evTime = e => e.lastTimestamp || e.eventTime || (e.series && e.series.lastObservedTime) || e.metadata.creationTimestamp;
+function b64text(v) { try { return new TextDecoder().decode(Uint8Array.from(atob(v), c => c.charCodeAt(0))); } catch { return '(binario)'; } }
+function cell(v, cls = '') {
+  if (v && typeof v === 'object') return `<td class="${cls}"><span class="dot ${v.c || ''}"></span>${esc(v.t)}</td>`;
+  return `<td class="${cls}">${esc(v)}</td>`;
+}
+function table(head, rows, empty) {
+  return `<table class="stack"><thead><tr>${head.map(h => `<th class="${h.n ? 'n' : ''}">${esc(h.l)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${head.length}" class="empty">${esc(empty)}</td></tr>`}</tbody></table>`;
+}
+const match = (...xs) => !st.filter || xs.some(x => String(x || '').toLowerCase().includes(st.filter));
+
+/* ================= finestre di dialogo ================= */
+function openModal(title, node, buttons = [], o = {}) {
+  if (!$('#dlg').hidden) closeModal();
+  $('#dTitle').textContent = title; $('#dBody').replaceChildren(node);
+  $('#dBtns').replaceChildren(...buttons.map(b => el('button', { className: b.cls || '', textContent: b.label, onclick: async () => {
+    if (b.keep) { await b.fn(); return; }
+    const c = mClose; mClose = null; closeModal(); if (b.fn) b.fn(); else if (c) c();
+  } })));
+  $('#dBtns').hidden = !buttons.length;
+  $('#dlg .box').classList.toggle('wide', !!o.wide);
+  $('#dlg').dataset.noesc = o.noEsc ? '1' : '';
+  mClose = o.onClose || null; $('#dlg').hidden = false;
+}
+function closeModal() { if ($('#dlg').hidden) return; $('#dlg').hidden = true; $('#dBody').replaceChildren(); const c = mClose; mClose = null; c && c(); }
+$('#dClose').onclick = closeModal;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg').hidden && !$('#dlg').dataset.noesc) closeModal(); });
+function showText(title, text) { openModal(title, el('pre', { textContent: text || '(vuoto)' }), [{ label: 'Chiudi' }], { wide: true }); }
+function confirmBox(msg, label = 'Conferma') {
+  return new Promise(res => {
+    openModal('Conferma', el('p', { textContent: msg, style: 'margin:0' }), [{ label: 'Annulla', fn: () => res(false) }, { label, cls: 'pri', fn: () => res(true) }], { onClose: () => res(false) });
+  });
+}
+const frow = (label, input) => el('label', { className: 'frow' }, [el('span', { textContent: label }), input]);
+async function menu(items) {
+  items = items.filter(Boolean);
+  try { await D.Menu.popup(items.map(it => it === '-' ? { type: 'separator' } : { label: it.l, click: () => it.fn() })); }
+  catch {
+    const box = el('div', { className: 'mlist' });
+    items.filter(x => x !== '-').forEach(it => box.append(el('button', { textContent: it.l, onclick: () => { closeModal(); it.fn(); } })));
+    openModal('Azioni', box, [{ label: 'Chiudi' }]);
+  }
+}
+
+/* ================= azioni comuni ================= */
+async function editYaml(d, it) {
+  const ns = it.metadata.namespace, name = it.metadata.name;
+  const r = await kc(['get', d.res, name, '-o', 'yaml', ...(ns ? ['-n', ns] : [])]);
+  if (r.code !== 0) return;
+  const ta = el('textarea', { value: r.stdout, spellcheck: false });
+  const btns = [{ label: 'Annulla' }, { label: 'Applica modifiche', cls: 'pri', fn: async () => { await kc(['apply', '-f', '-'], { input: ta.value, quiet: false }); reload(); } }];
+  if (d.res === 'secrets') btns.unshift({ label: 'Mostra valori decodificati', keep: true, fn: () => {
+    const data = it.data || {};
+    showText('Valori di ' + name, Object.keys(data).map(k => k + ':\n' + b64text(data[k])).join('\n\n') || '(nessun dato)');
+  } });
+  openModal('YAML ' + (ns ? ns + '/' : '') + name, ta, btns, { wide: true });
+}
+async function describe(d, it) {
+  const ns = it.metadata.namespace;
+  const r = await kc(['describe', d.res, it.metadata.name, ...(ns ? ['-n', ns] : [])]);
+  showText('Describe ' + (ns ? ns + '/' : '') + it.metadata.name, r.code === 0 ? r.stdout : r.stderr);
+}
+async function del(d, it) {
+  const ns = it.metadata.namespace, name = it.metadata.name;
+  const extra = d.res === 'namespaces' ? ' Verranno eliminate tutte le risorse che contiene.' : '';
+  if (!await confirmBox(`Eliminare ${d.k} ${ns ? ns + '/' : ''}${name}?${extra}`, 'Elimina')) return;
+  await kc(['delete', d.res, name, ...(ns ? ['-n', ns] : []), '--wait=false'], { quiet: false }); reload();
+}
+function containerPick(it, title, fn) {
+  const cs = (it.spec.containers || []).map(c => c.name);
+  if (cs.length <= 1) return fn(cs[0]);
+  const box = el('div', { className: 'mlist' });
+  cs.forEach(c => box.append(el('button', { textContent: c, onclick: () => { closeModal(); fn(c); } })));
+  openModal(title, box, [{ label: 'Annulla' }]);
+}
+function openLogs(it) {
+  const ns = it.metadata.namespace, name = it.metadata.name, cs = (it.spec.containers || []).map(c => c.name);
+  const sel = el('select'); if (cs.length > 1) sel.append(el('option', { value: '*', textContent: 'tutti i container' }));
+  cs.forEach(c => sel.append(el('option', { value: c, textContent: c })));
+  const prev = el('input', { type: 'checkbox' }), out = el('pre', { className: 'logs' });
+  let p = null, buf = '';
+  const start = () => {
+    if (p) p.kill().catch(() => {});
+    buf = ''; out.textContent = '';
+    const a = ['logs', '-n', ns, name, '--tail=500', ...(prev.checked ? ['--previous'] : ['-f']), ...(sel.value === '*' ? ['--all-containers=true', '--prefix'] : ['-c', sel.value])];
+    p = stream(kA(a), d => { buf += d; if (buf.length > 400000) buf = buf.slice(-300000); const end = out.scrollTop + out.clientHeight >= out.scrollHeight - 30; out.textContent = buf; if (end) out.scrollTop = out.scrollHeight; });
+  };
+  sel.onchange = start; prev.onchange = start;
+  openModal('Log ' + ns + '/' + name, el('div', { style: 'display:flex;flex-direction:column;gap:10px;flex:1;min-height:0' }, [el('div', { className: 'row' }, [sel, el('label', { className: 'chk' }, [prev, 'Log del container precedente'])]), out]),
+    [{ label: 'Chiudi' }], { wide: true, onClose: () => p && p.kill().catch(() => {}) });
+  start();
+}
+
+/* ---------- shell nel pod ---------- */
+let xtermP = null;
+const loadScript = src => new Promise((res, rej) => document.head.appendChild(el('script', { src, onload: res, onerror: rej })));
+function loadXterm() {
+  return xtermP ||= (async () => {
+    try {
+      if (window.kubedeskElectron) { await loadScript('vendor/xterm.js'); await loadScript('vendor/xterm-addon-fit.js'); }
+      else { await loadScript('https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js'); await loadScript('https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.js'); }
+      return !!(window.Terminal && window.FitAddon);
+    }
+    catch { return false; }
+  })();
+}
+function openShell(it) {
+  containerPick(it, 'Scegli il container', async c => {
+    const ns = it.metadata.namespace, name = it.metadata.name;
+    const box = el('div', { className: 'term' });
+    let pty = null, term = null, ro = null;
+    openModal(`Shell ${ns}/${name}${c ? ' · ' + c : ''}`, box, [{ label: 'Chiudi sessione' }], { wide: true, noEsc: true, onClose: () => { pty && pty.kill().catch(() => {}); ro && ro.disconnect(); term && term.dispose(); } });
+    const cmd = pre() + 'exec ' + line(kA(['exec', '-it', '-n', ns, name, ...(c ? ['-c', c] : []), '--', 'sh', '-c', 'command -v bash >/dev/null 2>&1 && exec bash || exec sh']));
+    if (await loadXterm()) {
+      term = new Terminal({ fontFamily: '"Geist Mono", Menlo, monospace', fontSize: 13, cursorBlink: true, theme: { background: '#0c0d0f' } });
+      const fit = new FitAddon.FitAddon(); term.loadAddon(fit); term.open(box); fit.fit(); term.focus();
+      pty = D.pty.spawn('/bin/sh', ['-c', cmd], { cols: Math.max(2, term.cols), rows: Math.max(1, term.rows) });
+      pty.onData(d => term.write(d)); pty.onError(e => term.write('\r\n' + e.message + '\r\n'));
+      pty.onExit(() => term.write('\r\n\x1b[90m[sessione terminata]\x1b[0m\r\n'));
+      term.onData(d => pty.write(d).catch(() => {}));
+      ro = new ResizeObserver(() => { try { fit.fit(); pty.resize(Math.max(2, term.cols), Math.max(1, term.rows)).catch(() => {}); } catch {} }); ro.observe(box);
+    } else {
+      // ripiego senza xterm: terminale a righe
+      const out = el('pre', { className: 'logs', style: 'min-height:0' }), inp = el('input', { type: 'text', placeholder: 'Comando, Invio per inviare' });
+      box.replaceChildren(out, inp); box.style.cssText = 'display:flex;flex-direction:column;gap:8px;background:none;padding:0';
+      pty = D.pty.spawn('/bin/sh', ['-c', cmd], { cols: 160, rows: 40 });
+      pty.onData(d => { out.textContent += d.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r/g, ''); out.scrollTop = out.scrollHeight; });
+      pty.onExit(() => { out.textContent += '\n[sessione terminata]\n'; });
+      inp.onkeydown = e => { if (e.key === 'Enter') { pty.write(inp.value + '\r').catch(() => {}); inp.value = ''; } };
+      inp.focus();
+    }
+  });
+}
+
+/* ---------- port-forward ---------- */
+const fwds = []; let fwdSeq = 0;
+function pfDialog(kind, it) {
+  const ns = it.metadata.namespace, name = it.metadata.name;
+  const ports = kind === 'svc' ? (it.spec.ports || []).map(p => p.port) : (it.spec.containers || []).flatMap(c => (c.ports || []).map(p => p.containerPort));
+  const remote = el('input', { type: 'number', min: 1, max: 65535, value: ports[0] || 80 });
+  const local = el('input', { type: 'number', min: 1, max: 65535 });
+  const sync = () => { const r = +remote.value || 80; local.value = r < 1024 ? r + 8000 : r; };
+  remote.oninput = sync; sync();
+  const kids = [frow('Porta remota', remote), frow('Porta locale', local)];
+  if (ports.length) kids.unshift(el('p', { className: 'hint', textContent: 'Porte dichiarate: ' + ports.join(', ') }));
+  openModal(`Port-forward ${ns}/${name}`, el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, kids), [{ label: 'Annulla' }, { label: 'Avvia', cls: 'pri', fn: () => startForward(kind, ns, name, +local.value, +remote.value) }]);
+}
+function startForward(kind, ns, name, lp, rp, stay) {
+  if (!lp || !rp) return;
+  const f = { id: ++fwdSeq, target: kind + '/' + name, ns, lp, rp, status: 'avvio', out: '' };
+  f.p = stream(kA(['port-forward', '-n', ns, kind + '/' + name, lp + ':' + rp]), d => {
+    f.out = (f.out + d).slice(-3000);
+    if (/Forwarding from/.test(d) && f.status === 'avvio') { f.status = 'attivo'; log(`Port-forward attivo: localhost:${lp} → ${ns}/${kind}/${name}:${rp}`, 'ok'); }
+    if (/error|unable/i.test(d)) log(d.trim(), 'err');
+    if (st.view === 'pf') V.pf.render();
+    if (st.view === 'integr' && f.status === 'attivo' && /Forwarding from/.test(d) && $('#dlg').hidden) V.integr.render();
+  }, code => { f.status = 'terminato'; f.code = code; if (st.view === 'pf') V.pf.render(); });
+  fwds.unshift(f); if (!stay) go('pf');
+}
+
+/* ================= risorse ================= */
+const M = i => i.metadata;
+const img = i => ((i.spec.template || i.spec).spec?.containers || (i.spec.template?.spec?.containers) || []).map(c => c.image).join(', ');
+const R = {
+  pods: { label: 'Pod', group: 'Workload', k: 'pod', cols: [
+    ['Ready', i => { const p = podState(i); return p.ready + '/' + p.total; }, 'n'], ['Stato', i => { const p = podState(i); return dot(p.t, p.c); }],
+    ['Restart', i => podState(i).restarts, 'n'], ['Nodo', i => i.spec.nodeName || ''], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Log', fn: () => openLogs(i) }, { l: 'Shell', fn: () => openShell(i) }, { l: 'Port-forward…', fn: () => pfDialog('pod', i) }, '-'], dbl: i => openLogs(i) },
+  deployments: { label: 'Deployment', group: 'Workload', k: 'deployment', cols: [
+    ['Ready', i => { const r = i.status.readyReplicas || 0, w = i.spec.replicas ?? 0; return dot(r + '/' + w, r === w ? '' : 'bad'); }, 'n'],
+    ['Aggiornati', i => i.status.updatedReplicas || 0, 'n'], ['Disponibili', i => i.status.availableReplicas || 0, 'n'],
+    ['Immagine', i => (i.spec.template.spec.containers || []).map(c => c.image).join(', '), 'w m'], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Scala…', fn: () => scaleDialog(d, i) }, { l: 'Restart', fn: () => restart(d, i) }, '-'] },
+  statefulsets: { label: 'StatefulSet', group: 'Workload', k: 'statefulset', cols: [
+    ['Ready', i => { const r = i.status.readyReplicas || 0, w = i.spec.replicas ?? 0; return dot(r + '/' + w, r === w ? '' : 'bad'); }, 'n'],
+    ['Immagine', i => (i.spec.template.spec.containers || []).map(c => c.image).join(', '), 'w m'], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Scala…', fn: () => scaleDialog(d, i) }, { l: 'Restart', fn: () => restart(d, i) }, '-'] },
+  daemonsets: { label: 'DaemonSet', group: 'Workload', k: 'daemonset', cols: [
+    ['Desiderati', i => i.status.desiredNumberScheduled || 0, 'n'],
+    ['Pronti', i => { const r = i.status.numberReady || 0, w = i.status.desiredNumberScheduled || 0; return dot(r + '/' + w, r === w ? '' : 'bad'); }, 'n'],
+    ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Restart', fn: () => restart(d, i) }, '-'] },
+  jobs: { label: 'Job', group: 'Workload', k: 'job', cols: [
+    ['Completati', i => (i.status.succeeded || 0) + '/' + (i.spec.completions ?? 1), 'n'],
+    ['Stato', i => { const c = (i.status.conditions || []).find(c => c.status === 'True'); return c ? dot(c.type, c.type === 'Complete' ? '' : 'bad') : dot('In corso', 'wait'); }],
+    ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  cronjobs: { label: 'CronJob', group: 'Workload', k: 'cronjob', cols: [
+    ['Schedule', i => i.spec.schedule, 'm'], ['Sospeso', i => i.spec.suspend ? 'sì' : 'no'],
+    ['Ultima esecuzione', i => i.status.lastScheduleTime ? age(i.status.lastScheduleTime) + ' fa' : '—', 'n'], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Esegui ora', fn: () => triggerCron(i) }, '-'] },
+  services: { label: 'Service', group: 'Rete', k: 'service', cols: [
+    ['Tipo', i => i.spec.type], ['Cluster IP', i => i.spec.clusterIP || '', 'm'],
+    ['Porte', i => (i.spec.ports || []).map(p => p.port + (p.nodePort ? ':' + p.nodePort : '') + '/' + (p.protocol || 'TCP')).join(', '), 'm'], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [{ l: 'Port-forward…', fn: () => pfDialog('svc', i) }, '-'] },
+  ingresses: { label: 'Ingress', group: 'Rete', k: 'ingress', cols: [
+    ['Classe', i => i.spec.ingressClassName || ''], ['Host', i => (i.spec.rules || []).map(r => r.host || '*').join(', '), 'w'],
+    ['Indirizzo', i => ((i.status.loadBalancer || {}).ingress || []).map(x => x.ip || x.hostname).join(', '), 'm'], ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  configmaps: { label: 'ConfigMap', group: 'Config e storage', k: 'configmap', cols: [
+    ['Chiavi', i => Object.keys(i.data || {}).length + Object.keys(i.binaryData || {}).length, 'n'], ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  secrets: { label: 'Secret', group: 'Config e storage', k: 'secret', cols: [
+    ['Tipo', i => i.type, 'm'], ['Chiavi', i => Object.keys(i.data || {}).length, 'n'], ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  persistentvolumeclaims: { label: 'PVC', group: 'Config e storage', k: 'pvc', cols: [
+    ['Stato', i => dot(i.status.phase, i.status.phase === 'Bound' ? '' : 'wait')], ['Volume', i => i.spec.volumeName || '', 'm'],
+    ['Capacità', i => (i.status.capacity || {}).storage || (i.spec.resources?.requests?.storage) || '', 'n'], ['StorageClass', i => i.spec.storageClassName || ''], ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  persistentvolumes: { label: 'PV', group: 'Config e storage', k: 'pv', cluster: true, cols: [
+    ['Capacità', i => (i.spec.capacity || {}).storage || '', 'n'], ['Stato', i => dot(i.status.phase, /Bound|Available/.test(i.status.phase) ? '' : 'bad')],
+    ['Claim', i => i.spec.claimRef ? i.spec.claimRef.namespace + '/' + i.spec.claimRef.name : '', 'm'], ['StorageClass', i => i.spec.storageClassName || ''], ['Età', i => age(M(i).creationTimestamp), 'n']] },
+  nodes: { label: 'Nodi', group: 'Cluster', k: 'nodo', cluster: true, cols: [
+    ['Stato', i => dot((isNodeReady(i) ? 'Ready' : 'NotReady') + (i.spec.unschedulable ? ', SchedulingDisabled' : ''), isNodeReady(i) && !i.spec.unschedulable ? '' : 'bad')],
+    ['Ruoli', i => Object.keys(M(i).labels || {}).filter(k => k.startsWith('node-role.kubernetes.io/')).map(k => k.split('/')[1]).join(', ') || '—'],
+    ['Versione', i => i.status.nodeInfo.kubeletVersion, 'm'], ['IP', i => ((i.status.addresses || []).find(a => a.type === 'InternalIP') || {}).address || '', 'm'], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    acts: (d, i) => [i.spec.unschedulable ? { l: 'Uncordon', fn: () => cordon(i, false) } : { l: 'Cordon', fn: () => cordon(i, true) }, '-'] },
+  namespaces: { label: 'Namespace', group: 'Cluster', k: 'namespace', cluster: true, cols: [
+    ['Stato', i => dot(i.status.phase, i.status.phase === 'Active' ? '' : 'wait')], ['Età', i => age(M(i).creationTimestamp), 'n']],
+    top: () => el('button', { textContent: 'Nuovo namespace', onclick: newNamespace }) },
+  events: { label: 'Eventi', group: 'Cluster', k: 'evento', noName: true, readonly: true,
+    sort: (a, b) => Date.parse(evTime(b) || 0) - Date.parse(evTime(a) || 0), limit: 400,
+    cols: [['Tipo', i => dot(i.type, i.type === 'Warning' ? 'bad' : '')], ['Oggetto', i => (i.involvedObject.kind || '') + '/' + (i.involvedObject.name || ''), 'm'],
+      ['Motivo', i => i.reason || ''], ['Messaggio', i => i.message || '', 'w'], ['Quando', i => age(evTime(i)), 'n']] },
+};
+async function scaleDialog(d, it) {
+  const inp = el('input', { type: 'number', min: 0, max: 500, value: it.spec.replicas ?? 1 });
+  openModal(`Scala ${M(it).namespace}/${M(it).name}`, frow('Repliche', inp), [{ label: 'Annulla' }, { label: 'Applica', cls: 'pri', fn: async () => {
+    await kc(['scale', d.k + '/' + M(it).name, '--replicas=' + Math.max(0, parseInt(inp.value, 10) || 0), '-n', M(it).namespace], { quiet: false }); reload(); } }]);
+  inp.focus();
+}
+async function restart(d, it) {
+  if (!await confirmBox(`Riavviare ${d.k} ${M(it).namespace}/${M(it).name}?`, 'Riavvia')) return;
+  await kc(['rollout', 'restart', d.k + '/' + M(it).name, '-n', M(it).namespace], { quiet: false }); reload();
+}
+async function triggerCron(it) {
+  const job = M(it).name.slice(0, 40) + '-manual-' + Date.now().toString(36);
+  await kc(['create', 'job', '--from=cronjob/' + M(it).name, job, '-n', M(it).namespace], { quiet: false });
+}
+async function cordon(it, on) { await kc([on ? 'cordon' : 'uncordon', M(it).name], { quiet: false }); reload(); }
+function newNamespace() {
+  const inp = el('input', { type: 'text', placeholder: 'nome' });
+  openModal('Nuovo namespace', frow('Nome', inp), [{ label: 'Annulla' }, { label: 'Crea', cls: 'pri', fn: async () => {
+    const n = inp.value.trim(); if (!n) return; await kc(['create', 'namespace', n], { quiet: false }); await loadNamespaces(true); reload(); } }]);
+  inp.focus();
+}
+
+const V = {};
+for (const [res, d] of Object.entries(R)) {
+  d.res = res;
+  V[res] = { label: d.label, group: d.group, auto: true, items: [], err: '',
+    async load(mode) {
+      const r = await kc(['get', res, '-o', 'json', '--request-timeout=10s', ...(d.cluster ? [] : nsArgs())], { quiet: mode === 'auto' ? 'auto' : true });
+      let items = json(r, {}).items || [];
+      if (d.sort) items.sort(d.sort); if (d.limit) items = items.slice(0, d.limit);
+      this.items = items; this.err = r.code !== 0 ? (r.stderr || 'Errore').trim() : '';
+      if (st.view === res) this.render();
+    },
+    render() {
+      const showNs = !d.cluster;
+      const head = [...(d.noName ? [] : [{ l: 'Nome' }]), ...(showNs ? [{ l: 'Namespace' }] : []), ...d.cols.map(c => ({ l: c[0], n: (c[2] || '').includes('n') })), ...(d.readonly ? [] : [{ l: '' }])];
+      const rows = [];
+      this.items.forEach((it, i) => {
+        if (!match(M(it).name, M(it).namespace, d.noName && it.message, d.noName && it.involvedObject?.name)) return;
+        let cells = (d.noName ? '' : `<td class="m">${esc(M(it).name)}</td>`) + (showNs ? cell(M(it).namespace) : '');
+        for (const c of d.cols) { let v = ''; try { v = c[1](it); } catch {} cells += cell(v, c[2] || ''); }
+        if (!d.readonly) cells += `<td class="act"><button class="sm" data-i="${i}">Azioni ▾</button></td>`;
+        rows.push(`<tr data-r="${i}">${cells}</tr>`);
+      });
+      const v = $('#view');
+      v.innerHTML = `<div class="vh"><h2>${esc(d.label)}</h2><span class="count">${rows.length}${rows.length !== this.items.length ? ' di ' + this.items.length : ''}</span><span class="grow"></span><span id="vtop"></span></div>${this.err ? `<p class="err">${esc(this.err)}</p>` : ''}${table(head, rows, 'Nessun elemento' + (showNs && st.ns !== '*' ? ' nel namespace ' + st.ns : ''))}`;
+      if (d.top) $('#vtop').append(d.top());
+      v.onclick = e => {
+        const b = e.target.closest('button[data-i]'); if (!b) return; const it = this.items[b.dataset.i]; if (!it) return;
+        menu([...(d.acts ? d.acts(d, it) : []), { l: 'Modifica YAML', fn: () => editYaml(d, it) }, { l: 'Describe', fn: () => describe(d, it) },
+          S && { l: 'Chiedi a Claude', fn: () => askAbout(`Analizza ${d.k} ${M(it).namespace ? M(it).namespace + '/' : ''}${M(it).name}: stato, eventuali problemi e cosa faresti.`) }, '-', { l: 'Elimina…', fn: () => del(d, it) }]);
+      };
+      v.ondblclick = e => { const tr = e.target.closest('tr[data-r]'); if (tr && !e.target.closest('button')) { const it = this.items[tr.dataset.r]; if (it) (d.dbl ? d.dbl(it) : d.readonly ? null : describe(d, it)); } };
+    } };
+}
+
+/* ================= panoramica ================= */
+V.overview = { label: 'Panoramica', group: 'Cluster', auto: true, first: true,
+  async load(mode) {
+    const qm = mode === 'auto' ? 'auto' : true;
+    const [n, p, dp, ns, top, ev, hr] = await Promise.all([
+      kc(['get', 'nodes', '-o', 'json', '--request-timeout=10s'], { quiet: qm }), kc(['get', 'pods', '-A', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' }),
+      kc(['get', 'deployments', '-A', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' }), kc(['get', 'namespaces', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' }),
+      kc(['top', 'nodes', '--no-headers'], { quiet: 'auto' }), kc(['get', 'events', '-A', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' }),
+      helm(['list', '-A', '-o', 'json'], { quiet: 'auto' })]);
+    this.d = { ok: n.code === 0, err: n.stderr, nodes: json(n, {}).items || [], pods: json(p, {}).items || [], deps: json(dp, {}).items || [], ns: json(ns, {}).items || [],
+      top: top.code === 0 ? Object.fromEntries(top.stdout.trim().split('\n').filter(Boolean).map(l => { const x = l.trim().split(/\s+/); return [x[0], { cpu: x[1], cpuP: parseInt(x[2]), mem: x[3], memP: parseInt(x[4]) }]; })) : null,
+      ev: (json(ev, {}).items || []).filter(e => e.type === 'Warning').sort(R.events.sort).slice(0, 12), helm: hr.code === 0 ? json(hr, []) : null };
+    if (st.view === 'overview') this.render();
+  },
+  render() {
+    const d = this.d; if (!d) return;
+    const v = $('#view');
+    if (!d.ok) { v.innerHTML = `<div class="vh"><h2>Panoramica</h2></div><p class="err">${esc(d.err || 'Cluster non raggiungibile')}</p>`; return; }
+    const nReady = d.nodes.filter(isNodeReady).length, ps = d.pods.map(x => ({ x, s: podState(x) }));
+    const bad = ps.filter(o => o.s.c === 'bad'), running = ps.filter(o => o.s.t === 'Running').length;
+    const dOk = d.deps.filter(x => (x.status.readyReplicas || 0) === (x.spec.replicas ?? 0)).length;
+    const hBad = d.helm ? d.helm.filter(r => r.status !== 'deployed').length : 0;
+    const card = (k, val, s) => `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(val)}</div><div class="s">${s}</div></div>`;
+    const meter = (pct) => isNaN(pct) ? '—' : `<div class="meter"><div class="t"><i class="${pct >= 80 ? 'hi' : ''}" style="width:${Math.min(100, pct)}%"></i></div><span>${pct}%</span></div>`;
+    const nodeRows = d.nodes.map(x => { const t = d.top && d.top[x.metadata.name];
+      return `<tr><td class="m">${esc(x.metadata.name)}</td>${cell(dot(isNodeReady(x) ? 'Ready' : 'NotReady', isNodeReady(x) ? '' : 'bad'))}${cell(x.status.nodeInfo.kubeletVersion, 'm')}${cell((x.status.capacity || {}).cpu, 'n')}${cell((x.status.capacity || {}).memory, 'n')}<td>${t ? meter(t.cpuP) : '—'}</td><td>${t ? meter(t.memP) : '—'}</td></tr>`; });
+    const badRows = bad.slice(0, 15).map(o => `<tr><td class="m">${esc(o.x.metadata.name)}</td>${cell(o.x.metadata.namespace)}${cell(dot(o.s.t, 'bad'))}${cell(o.s.restarts, 'n')}</tr>`);
+    const evRows = d.ev.map(e => `<tr>${cell(e.metadata.namespace)}${cell((e.involvedObject.kind || '') + '/' + (e.involvedObject.name || ''), 'm')}${cell(e.reason)}${cell(e.message, 'w')}${cell(age(evTime(e)), 'n')}</tr>`);
+    v.innerHTML = `<div class="vh"><h2>${esc(st.ctx || 'Cluster')}</h2><span class="count">${bad.length ? bad.length + ' pod con problemi' : 'tutti i pod in salute'}</span></div>
+      <div class="cards">${card('Nodi', nReady + '/' + d.nodes.length, 'pronti')}${card('Pod', running + '/' + d.pods.length, bad.length ? `<b>${bad.length} con problemi</b>` : 'in esecuzione')}${card('Deployment', dOk + '/' + d.deps.length, 'pronti')}${card('Namespace', d.ns.length, '&nbsp;')}${card('Release Helm', d.helm ? d.helm.length : '—', d.helm ? (hBad ? `<b>${hBad} non deployed</b>` : 'tutte deployed') : 'helm non trovato')}</div>
+      <div class="sec">Nodi</div>${table([{ l: 'Nome' }, { l: 'Stato' }, { l: 'Versione' }, { l: 'CPU', n: 1 }, { l: 'Memoria', n: 1 }, { l: 'Uso CPU' }, { l: 'Uso memoria' }], nodeRows, 'Nessun nodo')}
+      ${d.top ? '' : '<p class="hint" style="margin-top:8px">L\'uso di CPU e memoria richiede metrics-server. <button class="sm" id="msInstall">Installa metrics-server con Helm</button></p>'}
+      <div class="sec">Pod con problemi</div>${table([{ l: 'Nome' }, { l: 'Namespace' }, { l: 'Stato' }, { l: 'Restart', n: 1 }], badRows, 'Nessun pod con problemi')}
+      <div class="sec">Ultimi warning</div>${table([{ l: 'Namespace' }, { l: 'Oggetto' }, { l: 'Motivo' }, { l: 'Messaggio' }, { l: 'Quando', n: 1 }], evRows, 'Nessun warning recente')}`;
+    v.onclick = e => { if (e.target.id === 'msInstall') installMetrics(); };
+    v.ondblclick = null;
+  } };
+
+/* ================= Helm: release ================= */
+V.helm = { label: 'Release Helm', group: 'App', auto: true, items: [],
+  async load(mode) {
+    const r = await helm(['list', '-o', 'json', ...(st.ns === '*' ? ['-A'] : ['-n', st.ns])], { quiet: mode === 'auto' ? 'auto' : true });
+    this.items = json(r, []); this.err = r.code !== 0 ? (r.stderr || 'Errore').trim() : '';
+    if (st.view === 'helm') this.render();
+  },
+  render() {
+    const rows = [];
+    this.items.forEach((h, i) => { if (!match(h.name, h.namespace, h.chart)) return;
+      rows.push(`<tr><td class="m">${esc(h.name)}</td>${cell(h.namespace)}${cell(h.revision, 'n')}${cell(dot(h.status, h.status === 'deployed' ? '' : /pending/.test(h.status) ? 'wait' : 'bad'))}${cell(h.chart, 'm')}${cell(h.app_version, 'm')}${cell(String(h.updated || '').slice(0, 16), 'n')}<td class="act"><button class="sm" data-i="${i}">Azioni ▾</button></td></tr>`); });
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Release Helm</h2><span class="count">${rows.length}</span><span class="grow"></span><button id="toCat">Installa dal catalogo</button></div>${this.err ? `<p class="err">${esc(this.err)}</p>` : ''}${table([{ l: 'Nome' }, { l: 'Namespace' }, { l: 'Rev.', n: 1 }, { l: 'Stato' }, { l: 'Chart' }, { l: 'App' }, { l: 'Aggiornata', n: 1 }, { l: '' }], rows, 'Nessuna release')}`;
+    v.ondblclick = null;
+    v.onclick = e => {
+      if (e.target.id === 'toCat') return go('catalog');
+      const b = e.target.closest('button[data-i]'); if (!b) return; const h = this.items[b.dataset.i]; if (!h) return;
+      menu([{ l: 'Valori', fn: async () => { const r = await helm(['get', 'values', h.name, '-n', h.namespace, '-o', 'yaml']); showText('Valori ' + h.name, r.code === 0 ? r.stdout : r.stderr); } },
+        { l: 'Manifest', fn: async () => { const r = await helm(['get', 'manifest', h.name, '-n', h.namespace]); showText('Manifest ' + h.name, r.code === 0 ? r.stdout : r.stderr); } },
+        { l: 'Upgrade…', fn: () => upgradeDialog(h) }, { l: 'Cronologia e rollback…', fn: () => historyDialog(h) },
+        S && { l: 'Chiedi a Claude', fn: () => askAbout(`Analizza la release Helm ${h.namespace}/${h.name} (chart ${h.chart}, stato ${h.status}): è sana? Cosa controlleresti?`) }, '-',
+        { l: 'Disinstalla…', fn: async () => { if (await confirmBox(`Disinstallare la release ${h.namespace}/${h.name}?`, 'Disinstalla')) { await helm(['uninstall', h.name, '-n', h.namespace], { quiet: false }); reload(); } } }]);
+    };
+  } };
+async function upgradeDialog(h) {
+  const vals = await helm(['get', 'values', h.name, '-n', h.namespace, '-o', 'yaml']);
+  const guess = String(h.chart || '').replace(/-v?\d+\.\d+.*$/, '');
+  const chart = el('input', { type: 'text', value: load('chart_' + h.name) || guess, placeholder: 'repo/chart' });
+  const ver = el('input', { type: 'text', placeholder: 'ultima' });
+  const reuse = el('input', { type: 'checkbox' });
+  const ta = el('textarea', { value: vals.code === 0 ? vals.stdout.replace(/^USER-SUPPLIED VALUES:\n/, '').replace(/^null\n?$/, '') : '', spellcheck: false });
+  openModal('Upgrade ' + h.namespace + '/' + h.name, el('div', { style: 'display:flex;flex-direction:column;gap:10px;flex:1' }, [
+    frow('Chart (repo/chart)', chart), frow('Versione', ver), el('label', { className: 'chk' }, [reuse, 'Riusa anche i valori attuali (--reuse-values)']),
+    el('p', { className: 'hint', textContent: 'Valori personalizzati (YAML):' }), ta]),
+    [{ label: 'Annulla' }, { label: 'Upgrade', cls: 'pri', fn: async () => {
+      save('chart_' + h.name, chart.value.trim());
+      await withValues(ta.value, f => helm(['upgrade', h.name, chart.value.trim(), '-n', h.namespace, ...(ver.value.trim() ? ['--version', ver.value.trim()] : []), ...(reuse.checked ? ['--reuse-values'] : []), ...f], { quiet: false }));
+      reload(); } }], { wide: true });
+}
+async function historyDialog(h) {
+  const r = await helm(['history', h.name, '-n', h.namespace, '-o', 'json']);
+  const list = json(r, []).reverse();
+  const box = el('div');
+  box.innerHTML = table([{ l: 'Rev.', n: 1 }, { l: 'Aggiornata' }, { l: 'Stato' }, { l: 'Chart' }, { l: 'Descrizione' }, { l: '' }],
+    list.map(x => `<tr>${cell(x.revision, 'n')}${cell(String(x.updated || '').slice(0, 16))}${cell(dot(x.status, x.status === 'deployed' ? '' : x.status === 'superseded' ? 'wait' : 'bad'))}${cell(x.chart, 'm')}${cell(x.description, 'w')}<td class="act">${x.status === 'deployed' ? '' : `<button class="sm" data-rev="${esc(x.revision)}">Rollback</button>`}</td></tr>`), 'Nessuna revisione');
+  box.onclick = async e => { const b = e.target.closest('button[data-rev]'); if (!b) return;
+    if (await confirmBox(`Rollback di ${h.name} alla revisione ${b.dataset.rev}?`, 'Rollback')) { await helm(['rollback', h.name, b.dataset.rev, '-n', h.namespace], { quiet: false }); reload(); } };
+  openModal('Cronologia ' + h.namespace + '/' + h.name, box, [{ label: 'Chiudi' }], { wide: true });
+}
+
+/* ================= Helm: catalogo ================= */
+const PRESETS = [['bitnami', 'https://charts.bitnami.com/bitnami'], ['ingress-nginx', 'https://kubernetes.github.io/ingress-nginx'], ['prometheus-community', 'https://prometheus-community.github.io/helm-charts'], ['jetstack', 'https://charts.jetstack.io'], ['argo', 'https://argoproj.github.io/argo-helm']];
+V.catalog = { label: 'Catalogo Helm', group: 'App', repos: [], results: [], term: '',
+  async load() {
+    const r = await helm(['repo', 'list', '-o', 'json'], { quiet: 'auto' });
+    this.repos = json(r, []); this.helmOk = r.code === 0 || /no repositories/i.test(r.stderr);
+    if (st.view === 'catalog') { this.render(); if (this.repos.length && !this.results.length) this.search(); }
+  },
+  async search() {
+    const out = $('#catRes'); if (out) out.innerHTML = '<p class="hint">Ricerca…</p>';
+    const r = await helm(['search', 'repo', this.term || '', '-o', 'json'], { quiet: 'auto' });
+    this.results = json(r, []); if (st.view === 'catalog') this.renderResults();
+  },
+  renderResults() {
+    const out = $('#catRes'); if (!out) return;
+    const list = this.results.slice(0, 300);
+    out.innerHTML = `<p class="hint" style="margin-bottom:8px">${this.results.length} chart${this.results.length > 300 ? ', mostrati i primi 300' : ''}</p>` +
+      table([{ l: 'Chart' }, { l: 'Versione', n: 1 }, { l: 'App', n: 1 }, { l: 'Descrizione' }, { l: '' }],
+        list.map((c, i) => `<tr><td class="m">${esc(c.name)}</td>${cell(c.version, 'n m')}${cell(c.app_version, 'n m')}${cell(c.description, 'w')}<td class="act"><button class="sm pri" data-c="${i}">Installa</button></td></tr>`),
+        this.repos.length ? 'Nessun chart trovato' : 'Aggiungi un repository per vedere i chart');
+  },
+  render() {
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Catalogo Helm</h2><span class="grow"></span><button id="repUpd">Aggiorna repository</button></div>
+      ${this.helmOk === false ? '<p class="err">helm non trovato. Installalo con: brew install helm</p>' : ''}
+      <div class="cols" style="margin-bottom:16px">
+        <div class="card"><h3>Repository</h3><p>Repository Helm configurati sul Mac.</p>
+          <ul class="kl" id="repList">${this.repos.length ? this.repos.map(r => `<li><span><b>${esc(r.name)}</b><br><span class="hint m">${esc(r.url)}</span></span><button class="sm warn" data-rm="${esc(r.name)}">Rimuovi</button></li>`).join('') : '<li><span class="hint">Nessun repository</span></li>'}</ul></div>
+        <div class="card"><h3>Aggiungi repository</h3><p>Nome e URL, oppure uno dei più usati.</p>
+          <div class="row"><input type="text" id="repName" placeholder="nome" style="flex:0 1 140px"><input type="text" id="repUrl" placeholder="https://…"><button class="pri" id="repAdd">Aggiungi</button></div>
+          <div class="row" style="margin-top:10px">${PRESETS.filter(p => !this.repos.some(r => r.name === p[0])).map((p, i) => `<button class="sm" data-pre="${i}">+ ${esc(p[0])}</button>`).join('')}</div></div>
+      </div>
+      <div class="row" style="margin-bottom:10px"><input type="search" id="catQ" placeholder="Cerca chart (es. redis, postgresql, nginx)…" value="${esc(this.term)}"><button id="catGo">Cerca</button></div>
+      <div id="catRes"></div>`;
+    this.renderResults();
+    $('#catQ').onkeydown = e => { if (e.key === 'Enter') { this.term = e.target.value.trim(); this.search(); } };
+    v.ondblclick = null;
+    v.onclick = async e => {
+      const t = e.target;
+      if (t.id === 'catGo') { this.term = $('#catQ').value.trim(); return this.search(); }
+      if (t.id === 'repUpd') { t.disabled = true; await helm(['repo', 'update'], { quiet: false }); t.disabled = false; return this.search(); }
+      if (t.id === 'repAdd') return addRepo($('#repName').value.trim(), $('#repUrl').value.trim());
+      if (t.dataset.pre) { const p = PRESETS[t.dataset.pre]; return addRepo(p[0], p[1]); }
+      if (t.dataset.rm && await confirmBox(`Rimuovere il repository ${t.dataset.rm}?`, 'Rimuovi')) { await helm(['repo', 'remove', t.dataset.rm], { quiet: false }); this.results = []; return this.load(); }
+      if (t.dataset.c) installDialog(this.results[t.dataset.c]);
+    };
+  } };
+async function addRepo(name, url) {
+  if (!name || !/^https?:\/\//.test(url) && !/^oci:\/\//.test(url)) { log('Indica nome e URL del repository.', 'err'); return; }
+  log(`Aggiunta del repository ${name}…`, 'ok');
+  const r = await helm(['repo', 'add', name, url, '--force-update'], { quiet: false });
+  if (r.code === 0) { V.catalog.results = []; await V.catalog.load(); }
+}
+async function installDialog(c) {
+  if (!c) return;
+  const short = c.name.split('/').pop();
+  const name = el('input', { type: 'text', value: short });
+  const ns = el('input', { type: 'text', value: st.ns === '*' ? short : st.ns });
+  const ver = el('input', { type: 'text', value: c.version });
+  const create = el('input', { type: 'checkbox', checked: true });
+  const ta = el('textarea', { value: '# Caricamento dei valori predefiniti…', spellcheck: false });
+  openModal('Installa ' + c.name, el('div', { style: 'display:flex;flex-direction:column;gap:10px;flex:1' }, [
+    frow('Nome release', name), frow('Namespace', ns), frow('Versione', ver), el('label', { className: 'chk' }, [create, 'Crea il namespace se non esiste']),
+    el('p', { className: 'hint', textContent: 'Valori (YAML). Modifica solo quello che serve: il file mostrato è quello predefinito del chart.' }), ta]),
+    [{ label: 'Annulla' }, { label: 'Installa', cls: 'pri', fn: async () => {
+      const rn = name.value.trim(), n = ns.value.trim(); if (!rn || !n) return;
+      log(`Installazione di ${c.name} come ${n}/${rn}…`, 'ok');
+      const r = await withValues(ta.value.startsWith('# Caricamento') ? '' : ta.value, f => helm(['install', rn, c.name, '-n', n, ...(create.checked ? ['--create-namespace'] : []), ...(ver.value.trim() ? ['--version', ver.value.trim()] : []), ...f], { quiet: false }));
+      if (r.code === 0) { save('chart_' + rn, c.name); go('helm'); }
+    } }], { wide: true });
+  const r = await helm(['show', 'values', c.name, '--version', c.version]);
+  ta.value = r.code === 0 ? r.stdout : '';
+}
+
+/* ================= port-forward, YAML, impostazioni ================= */
+V.pf = { label: 'Port-forward', group: 'Rete',
+  load() { this.render(); },
+  render() {
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Port-forward</h2><span class="count">${fwds.filter(f => f.status !== 'terminato').length} attivi</span></div>
+      <p class="hint" style="margin-bottom:12px">Avviali da Pod o Service con Azioni → Port-forward. Restano attivi finché l'app è aperta.</p>` +
+      table([{ l: 'Destinazione' }, { l: 'Namespace' }, { l: 'Locale' }, { l: 'Remota', n: 1 }, { l: 'Stato' }, { l: '' }],
+        fwds.map((f, i) => `<tr><td class="m">${esc(f.target)}</td>${cell(f.ns)}<td>${f.status === 'attivo' ? `<a href="http://localhost:${f.lp}">localhost:${f.lp}</a>` : 'localhost:' + f.lp}</td>${cell(f.rp, 'n')}${cell(dot(f.status, f.status === 'attivo' ? '' : f.status === 'avvio' ? 'wait' : 'bad'))}<td class="act"><button class="sm" data-o="${i}">Output</button>${f.status === 'terminato' ? `<button class="sm" data-x="${i}">Rimuovi</button>` : `<button class="sm warn" data-s="${i}">Ferma</button>`}</td></tr>`),
+        'Nessun port-forward');
+    v.ondblclick = null;
+    v.onclick = e => { const t = e.target;
+      if (t.dataset.s) { fwds[t.dataset.s].p.kill().catch(() => {}); }
+      if (t.dataset.x) { fwds.splice(+t.dataset.x, 1); this.render(); }
+      if (t.dataset.o) showText('Output ' + fwds[t.dataset.o].target, fwds[t.dataset.o].out);
+    };
+  } };
+V.yaml = { label: 'Importa YAML', group: 'App', draft: '',
+  load() { this.render(); },
+  render() {
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Importa YAML</h2><span class="grow"></span><input type="file" id="yfile" accept=".yaml,.yml,.json" hidden><button id="yopen">Apri file…</button><span class="count">${st.ns === '*' ? 'namespace dal manifest' : 'namespace: ' + esc(st.ns)}</span><button class="warn" id="ydel">Delete</button><button class="pri" id="yapply">Apply</button></div>
+      <textarea id="yaml" spellcheck="false" style="min-height:60vh" placeholder="Incolla qui uno o più manifest YAML…"></textarea>`;
+    $('#yaml').value = this.draft; $('#yaml').oninput = e => this.draft = e.target.value;
+    $('#yfile').onchange = async e => { const f = e.target.files[0]; if (f) { this.draft = await f.text(); $('#yaml').value = this.draft; } e.target.value = ''; };
+    v.ondblclick = null;
+    v.onclick = async e => { const id = e.target.id;
+      if (id === 'yopen') $('#yfile').click();
+      if (id === 'yapply' || id === 'ydel') {
+        const text = this.draft.trim(); if (!text) return log('Il manifest è vuoto.', 'err');
+        if (id === 'ydel' && !await confirmBox('Eliminare le risorse descritte nel manifest?', 'Elimina')) return;
+        await kc([id === 'yapply' ? 'apply' : 'delete', '-f', '-', ...(st.ns === '*' ? [] : ['-n', st.ns])], { input: text, quiet: false });
+      } };
+  } };
+const CLIS = [
+  ['kubectl', 'kubectl', 'Kubernetes', 'brew install kubectl'],
+  ['helm', 'helm', 'Helm', 'brew install helm'],
+  ['kind', 'kind', 'kind', 'brew install kind'],
+  ['aws', 'aws', 'EKS', 'brew install awscli'],
+  ['az', 'az', 'AKS', 'brew install azure-cli'],
+  ['kubelogin', 'kubelogin', 'AKS (Entra ID)', 'brew install Azure/kubelogin/kubelogin'],
+  ['gcloud', 'gcloud', 'GKE', 'brew install --cask gcloud-cli'],
+  ['gke-gcloud-auth-plugin', 'gke-gcloud-auth-plugin', 'GKE', 'gcloud components install gke-gcloud-auth-plugin --quiet'],
+];
+const BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
+async function rawExec(script, timeout = 30000) { try { return await D.childProcess.exec(script, { timeout }); } catch (e) { return { code: -1, stdout: '', stderr: e.message }; } }
+async function checkClis() {
+  const bins = CLIS.map(c => c[1]);
+  const script = `BD=""; for d in ${BREW_DIRS.join(' ')}; do [ -d "$d" ] && [ -w "$d" ] && { BD="$d"; break; }; done; [ -z "$BD" ] && for d in ${BREW_DIRS.join(' ')}; do [ -d "$d" ] && { BD="$d"; break; }; done; echo "BINDIR=$BD"
+for t in ${bins.join(' ')}; do p=""; for d in ${BREW_DIRS.join(' ')}; do [ -x "$d/$t" ] && { p="$d/$t"; break; }; done; echo "IN $t $p"; done
+"\${SHELL:-/bin/zsh}" -lc 'for t in ${bins.join(' ')}; do echo "SH $t $(command -v $t 2>/dev/null)"; done' 2>/dev/null </dev/null | grep '^SH '`;
+  const r = await rawExec(script, 30000);
+  const res = { bindir: '', tools: {} };
+  for (const l of r.stdout.split('\n')) {
+    if (l.startsWith('BINDIR=')) res.bindir = l.slice(7).trim();
+    const m = l.match(/^(IN|SH) (\S+) ?(.*)$/); if (!m) continue;
+    const o = res.tools[m[2]] ||= {}; if (m[1] === 'IN') o.brew = m[3].trim(); else o.shell = m[3].trim().startsWith('/') ? m[3].trim() : '';
+  }
+  return res;
+}
+async function runInTerminal(cmd) {
+  st.view = 'term'; save('view', 'term');
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === 'term'));
+  $('#view').hidden = true; $('#termHost').hidden = false;
+  const s = await newTerm();
+  setTimeout(() => s && s.pty && s.pty.write(cmd + '\r').catch(() => {}), 1500);
+}
+V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, cli: null,
+  async load() {
+    this.render();
+    const [r, c] = await Promise.all([sh(['kind', 'get', 'clusters'], { quiet: 'auto' }), checkClis()]);
+    this.kind = r.code === 0 ? r.stdout.split('\n').map(s => s.trim()).filter(s => s && !/^No kind clusters/.test(s)) : false;
+    this.cli = c;
+    if (st.view === 'settings') this.render();
+  },
+  render() {
+    const v = $('#view'), k = this.kind, c = this.cli;
+    const cliRows = CLIS.map(([id, bin, use, inst]) => {
+      const t = c?.tools[bin] || {};
+      const stt = !c ? dot('verifica…', 'wait') : t.brew ? dot(t.brew, '') : t.shell ? dot('fuori percorso: ' + t.shell, 'bad') : dot('non installato', 'bad');
+      const act = !c || t.brew ? '' : t.shell ? `<button class="sm pri" data-link="${esc(bin)}">Collega in ${esc(c.bindir)}</button>` : `<button class="sm" data-inst="${esc(id)}">Installa</button>`;
+      return `<tr><td class="m">${esc(bin)}</td>${cell(use)}${cell(stt, 'm')}<td class="act">${act}</td></tr>`;
+    });
+    v.innerHTML = `<div class="vh"><h2>Cluster, kind e CLI</h2><span class="grow"></span><button id="reCheck">Ricontrolla</button></div>
+      <div class="sec" style="margin-top:0">CLI usate dall'app</div>
+      <p class="hint" style="margin-bottom:8px">L'app cerca i programmi in ${BREW_DIRS.join(' e ')}. Se una CLI è installata altrove, "Collega" crea un link in ${esc(c?.bindir || BREW_DIRS[0])}. "Installa" apre un terminale con il comando Homebrew, così vedi l'avanzamento e puoi rispondere a eventuali richieste.</p>
+      ${table([{ l: 'CLI' }, { l: 'Serve per' }, { l: 'Stato' }, { l: '' }], cliRows, '')}
+      <div class="sec">Aggiungi un cluster managed</div>
+      <p class="hint" style="margin-bottom:8px">Il comando parte nel terminale integrato: se serve il login (aws sso login, az login, gcloud auth login) lo fai lì. Al termine premi "Ricarica contesti".</p>
+      <div class="cards" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+        <div class="card"><h3>EKS</h3><p>aws eks update-kubeconfig</p><div style="display:flex;flex-direction:column;gap:8px"><input type="text" id="eksRegion" placeholder="regione, es. eu-west-1"><input type="text" id="eksName" placeholder="nome cluster"><input type="text" id="eksProfile" placeholder="profilo AWS (opzionale)"><button class="pri" id="eksAdd">Aggiungi</button></div></div>
+        <div class="card"><h3>AKS</h3><p>az aks get-credentials + kubelogin</p><div style="display:flex;flex-direction:column;gap:8px"><input type="text" id="aksRg" placeholder="resource group"><input type="text" id="aksName" placeholder="nome cluster"><input type="text" id="aksSub" placeholder="subscription (opzionale)"><button class="pri" id="aksAdd">Aggiungi</button></div></div>
+        <div class="card"><h3>GKE</h3><p>gcloud container clusters get-credentials</p><div style="display:flex;flex-direction:column;gap:8px"><input type="text" id="gkeName" placeholder="nome cluster"><input type="text" id="gkeLoc" placeholder="regione o zona, es. europe-west8"><input type="text" id="gkeProj" placeholder="progetto"><button class="pri" id="gkeAdd">Aggiungi</button></div></div>
+      </div>
+      <div class="row" style="margin-bottom:6px"><button id="ctxReload">Ricarica contesti</button></div>
+      <div class="cols" style="margin-top:16px">
+      <div class="card"><h3>Kubeconfig</h3><p>Lascia vuoto per usare ~/.kube/config, oppure indica un altro file per agganciare qualsiasi cluster.</p>
+        <div class="row"><input type="text" id="kcPath" placeholder="~/.kube/config" value="${esc(st.kc)}"><button id="kcApply">Usa</button></div></div>
+      <div class="card"><h3>Cluster kind</h3><p>Creazione ed eliminazione tramite kind (Docker deve essere attivo).</p>
+        <div class="row"><input type="text" id="kindName" placeholder="nome nuovo cluster"><button class="pri" id="kindCreate">Crea</button></div>
+        <ul class="kl">${k === null ? '<li><span class="hint">Caricamento…</span></li>' : k === false ? '<li><span class="hint">kind non trovato</span></li>' : k.length ? k.map(n => `<li><span class="m">${esc(n)}</span><button class="sm" data-use="${esc(n)}">Apri</button><button class="sm warn" data-kdel="${esc(n)}">Elimina</button></li>`).join('') : '<li><span class="hint">Nessun cluster kind</span></li>'}</ul></div></div>`;
+    v.ondblclick = null;
+    const val = id => $('#' + id).value.trim();
+    const kcEnv = st.kc ? 'KUBECONFIG=' + (st.kc.startsWith('~/') ? '"$HOME"/' + q(st.kc.slice(2)) : q(st.kc)) + ' ' : '';
+    v.onclick = async e => { const t = e.target;
+      if (t.id === 'reCheck') { this.cli = null; return this.load(); }
+      if (t.id === 'ctxReload') { await loadContexts(); return log('Contesti ricaricati.', 'ok'); }
+      if (t.dataset.link) {
+        const bin = t.dataset.link, src = this.cli.tools[bin].shell, dst = this.cli.bindir;
+        if (!dst) return log('Nessuna cartella ' + BREW_DIRS.join(' o ') + ' trovata.', 'err');
+        const r = await rawExec(`ln -sf ${q(src)} ${q(dst + '/' + bin)}`);
+        if (r.code !== 0) log(`Impossibile creare il link in ${dst}: ${(r.stderr || '').trim()}. Prova nel terminale: sudo ln -sf ${src} ${dst}/${bin}`, 'err'); else log(`Collegato ${bin} → ${dst}/${bin}`, 'ok');
+        return this.load();
+      }
+      if (t.dataset.inst) {
+        const c = CLIS.find(x => x[0] === t.dataset.inst); let cmd = c[3];
+        if (c[0] === 'gke-gcloud-auth-plugin') cmd += ` && ln -sf "$(gcloud info --format='value(installation.sdk_root)')/bin/gke-gcloud-auth-plugin" ${q((this.cli?.bindir || BREW_DIRS[0]) + '/gke-gcloud-auth-plugin')} && echo "Fatto: torna in Impostazioni e premi Ricontrolla"`;
+        else cmd += ' && echo "Fatto: torna in Impostazioni e premi Ricontrolla"';
+        return runInTerminal(cmd);
+      }
+      if (t.id === 'eksAdd') { if (!val('eksRegion') || !val('eksName')) return log('Indica regione e nome del cluster EKS.', 'err');
+        return runInTerminal(`${kcEnv}aws eks update-kubeconfig --region ${q(val('eksRegion'))} --name ${q(val('eksName'))}${val('eksProfile') ? ' --profile ' + q(val('eksProfile')) : ''}`); }
+      if (t.id === 'aksAdd') { if (!val('aksRg') || !val('aksName')) return log('Indica resource group e nome del cluster AKS.', 'err');
+        return runInTerminal(`${kcEnv}az aks get-credentials -g ${q(val('aksRg'))} -n ${q(val('aksName'))}${val('aksSub') ? ' --subscription ' + q(val('aksSub')) : ''} && (command -v kubelogin >/dev/null && ${kcEnv}kubelogin convert-kubeconfig -l azurecli || echo "kubelogin non installato: necessario solo per i cluster con Entra ID")`); }
+      if (t.id === 'gkeAdd') { if (!val('gkeName') || !val('gkeLoc')) return log('Indica nome e regione/zona del cluster GKE.', 'err');
+        return runInTerminal(`${kcEnv}gcloud container clusters get-credentials ${q(val('gkeName'))} --location ${q(val('gkeLoc'))}${val('gkeProj') ? ' --project ' + q(val('gkeProj')) : ''}`); }
+      if (t.id === 'kcApply') { st.kc = $('#kcPath').value.trim(); save('kc', st.kc); log('Kubeconfig: ' + (st.kc || '~/.kube/config'), 'ok'); await loadContexts(); return; }
+      if (t.dataset.use) { await loadContexts('kind-' + t.dataset.use); return go('overview'); }
+      if (t.dataset.kdel && await confirmBox(`Eliminare il cluster kind "${t.dataset.kdel}"? Tutto quello che contiene andrà perso.`, 'Elimina')) {
+        t.disabled = true; await sh(['kind', 'delete', 'cluster', '--name', t.dataset.kdel], { quiet: false }); await this.load(); return loadContexts(); }
+      if (t.id === 'kindCreate') {
+        const n = $('#kindName').value.trim(); if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(n)) return log('Nome non valido: lettere minuscole, numeri e trattini.', 'err');
+        t.disabled = true; t.textContent = 'Creazione…'; log(`Creazione del cluster "${n}", può richiedere qualche minuto…`, 'ok');
+        const r = await sh(['kind', 'create', 'cluster', '--name', n], { quiet: false });
+        await this.load(); if (r.code === 0) await loadContexts('kind-' + n);
+      } };
+  } };
+
+/* ================= terminale locale ================= */
+const terms = []; let termSeq = 0, termCur = -1;
+V.term = { label: 'Terminale', group: 'Strumenti',
+  async load() { if (!terms.length) await newTerm(); else selTerm(termCur < 0 ? 0 : termCur); } };
+function renderTabs() {
+  $('#ttabs').replaceChildren(...terms.map((s, i) => {
+    const b = el('div', { className: 'tt' + (s.dead ? ' dead' : ''), role: 'tab', tabIndex: 0 }, [el('span', { textContent: s.title }), el('i', { textContent: '✕', title: 'Chiudi terminale' })]);
+    b.setAttribute('aria-selected', i === termCur);
+    b.onclick = e => { if (e.target.tagName === 'I') closeTerm(i); else selTerm(i); };
+    return b;
+  }), el('button', { className: 'add', textContent: '+ Nuovo terminale', onclick: () => newTerm() }));
+}
+function selTerm(i) {
+  termCur = i;
+  terms.forEach((s, j) => { s.host.hidden = j !== i; });
+  renderTabs();
+  const s = terms[i];
+  if (s) requestAnimationFrame(() => { if (s.fit) { try { s.fit.fit(); s.pty.resize(Math.max(2, s.term.cols), Math.max(1, s.term.rows)).catch(() => {}); } catch {} } s.term ? s.term.focus() : s.inp && s.inp.focus(); });
+}
+async function newTerm() {
+  // shell di login (legge .zprofile/.zshrc) con i percorsi di Homebrew sempre presenti
+  const LOGIN = pre() + 'cd "$HOME"; exec "${SHELL:-/bin/zsh}" -l';
+  const host = el('div', { className: 'tpane' });
+  $('#tpanes').append(host);
+  const s = { host, title: 'Terminale ' + (++termSeq) };
+  terms.push(s); selTerm(terms.length - 1);
+  if (await loadXterm()) {
+    s.term = new Terminal({ fontFamily: '"Geist Mono", Menlo, monospace', fontSize: 13, cursorBlink: true, scrollback: 5000, theme: { background: '#0c0d0f', foreground: '#d6d8dc', cursor: '#ff4f00' } });
+    s.fit = new FitAddon.FitAddon(); s.term.loadAddon(s.fit); s.term.open(host);
+    try { s.fit.fit(); } catch {}
+    s.pty = D.pty.spawn('/bin/sh', ['-c', LOGIN], { cols: Math.max(2, s.term.cols || 100), rows: Math.max(1, s.term.rows || 30) });
+    s.pty.onData(d => s.term.write(d));
+    s.term.onData(d => s.pty.write(d).catch(() => {}));
+    s.term.onTitleChange(t => { if (t) { s.title = t.slice(0, 60); renderTabs(); } });
+    s.ro = new ResizeObserver(() => { if (host.hidden || !host.clientWidth) return; try { s.fit.fit(); s.pty.resize(Math.max(2, s.term.cols), Math.max(1, s.term.rows)).catch(() => {}); } catch {} });
+    s.ro.observe(host);
+    s.term.focus();
+  } else {
+    // ripiego senza xterm: terminale a righe
+    host.classList.add('flat');
+    const out = el('pre', { className: 'logs' }), inp = el('input', { type: 'text', placeholder: 'Comando, Invio per inviare' });
+    host.append(out, inp); s.inp = inp;
+    s.pty = D.pty.spawn('/bin/sh', ['-c', LOGIN], { cols: 160, rows: 40 });
+    s.pty.onData(d => { out.textContent += d.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r/g, ''); if (out.textContent.length > 300000) out.textContent = out.textContent.slice(-200000); out.scrollTop = out.scrollHeight; });
+    inp.onkeydown = e => { if (e.key === 'Enter') { s.pty.write(inp.value + '\r').catch(() => {}); inp.value = ''; } };
+    inp.focus();
+  }
+  s.pty.onError(e => { s.term ? s.term.write('\r\n' + e.message + '\r\n') : log(e.message, 'err'); });
+  s.pty.onExit(() => { s.dead = true; if (s.term) s.term.write('\r\n\x1b[90m[processo terminato]\x1b[0m\r\n'); renderTabs(); });
+  return s;
+}
+function closeTerm(i) {
+  const s = terms[i]; if (!s) return;
+  if (!s.dead) s.pty.kill().catch(() => {});
+  s.ro && s.ro.disconnect(); s.term && s.term.dispose(); s.host.remove();
+  terms.splice(i, 1);
+  if (!terms.length) { termCur = -1; renderTabs(); go('overview'); return; }
+  selTerm(Math.min(i, terms.length - 1));
+}
+
+/* ================= monitoraggio ================= */
+async function installMetrics() {
+  if (!await confirmBox('Installare metrics-server in kube-system con Helm? Viene aggiunto il flag --kubelet-insecure-tls, necessario su kind.', 'Installa')) return;
+  await helm(['repo', 'add', 'metrics-server', 'https://kubernetes-sigs.github.io/metrics-server/', '--force-update'], { quiet: false });
+  const r = await helm(['upgrade', '--install', 'metrics-server', 'metrics-server/metrics-server', '-n', 'kube-system', '--set', 'args={--kubelet-insecure-tls}'], { quiet: false });
+  if (r.code === 0) log('metrics-server installato: le metriche compaiono dopo circa un minuto.', 'ok');
+}
+function parseCpu(v) { // millicore
+  if (v == null || v === '') return 0; v = String(v);
+  if (v.endsWith('n')) return parseFloat(v) / 1e6; if (v.endsWith('u')) return parseFloat(v) / 1e3; if (v.endsWith('m')) return parseFloat(v);
+  return parseFloat(v) * 1000 || 0;
+}
+function parseMem(v) { // byte
+  if (v == null || v === '') return 0;
+  const m = String(v).match(/^([0-9.eE+-]+)\s*([A-Za-z]*)$/); if (!m) return 0;
+  const u = { '': 1, k: 1e3, K: 1e3, M: 1e6, G: 1e9, T: 1e12, Ki: 1024, Mi: 1024 ** 2, Gi: 1024 ** 3, Ti: 1024 ** 4, m: 1e-3 }[m[2]] ?? 1;
+  return parseFloat(m[1]) * u;
+}
+const fmtB = b => { if (!isFinite(b)) return '—'; const a = Math.abs(b); return a >= 1024 ** 3 ? (b / 1024 ** 3).toFixed(2) + ' Gi' : a >= 1024 ** 2 ? (b / 1024 ** 2).toFixed(0) + ' Mi' : a >= 1024 ? (b / 1024).toFixed(0) + ' Ki' : Math.round(b) + ' B'; };
+const fmtM = m => !isFinite(m) ? '—' : m >= 1000 ? (m / 1000).toFixed(2) : Math.round(m) + 'm';
+const pct = (a, b) => b > 0 ? Math.round(a / b * 100) : NaN;
+const fmtU = (v, u) => !isFinite(v) ? '—' : u === 'cores' ? fmtM(v * 1000) : u === 'mcpu' ? fmtM(v) : u === 'bytes' ? fmtB(v) : u === 'Bps' ? fmtB(v) + '/s' : u === 'pct' ? v.toFixed(v < 10 ? 1 : 0) + '%' : Math.abs(v) >= 100 ? Math.round(v).toLocaleString('it-IT') : (+v.toFixed(3)).toString();
+const PAL = ['#ff4f00', 'light-dark(#111214,#e9eaec)', '#2f6fde', '#1a9e8f', '#b54bd6', '#c99400', '#e0447a', '#5a8f29', '#7a7f87', '#00a3d9', '#8a5a2b', '#9aa0a8'];
+const clock = t => new Date(t).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+
+// grafico a linee: series = [{name, pts:[[ms, value], …]}]
+function lineChart(host, series, unit, o = {}) {
+  host.replaceChildren(); host._ro && host._ro.disconnect();
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), tip = el('div', { className: 'tip', hidden: true });
+  host.append(svg, tip);
+  const all = series.flatMap(s => s.pts);
+  if (!all.length) { host.append(el('div', { className: 'empty', textContent: o.empty || 'Nessun dato ancora: i campioni arrivano ogni 15 secondi.', style: 'position:absolute;inset:0;display:grid;place-items:center' })); return; }
+  const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
+  let ymax = o.max ?? Math.max(...all.map(p => p[1]), 0) * 1.12; if (!(ymax > 0)) ymax = 1;
+  const draw = () => {
+    const W = host.clientWidth, H = host.clientHeight; if (!W) return;
+    const L = W < 520 ? 44 : 60, R = 12, T = 12, B = 24, x = t => L + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - L - R), y = v => T + (1 - v / ymax) * (H - T - B);
+    let s = '';
+    for (let i = 0; i <= 4; i++) { const v = ymax * i / 4, yy = y(v); s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="currentColor" stroke-opacity=".12"/><text x="${L - 6}" y="${yy + 4}" text-anchor="end">${esc(fmtU(v, unit))}</text>`; }
+    const nx = W < 520 ? 2 : 4; for (let i = 0; i <= nx; i++) { const t = t0 + (t1 - t0) * i / nx; s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === nx ? 'end' : 'middle'}">${esc(clock(t))}</text>`; }
+    series.forEach((se, i) => { if (!se.pts.length) return; s += `<path d="${se.pts.map((p, j) => (j ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + y(Math.min(p[1], ymax)).toFixed(1)).join('')}" fill="none" style="stroke:${PAL[i % PAL.length]}" stroke-width="${i ? 1.6 : 2.2}" stroke-linejoin="round"/>`; });
+    s += `<line id="hl" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity=".35" visibility="hidden"/>`;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.color = 'var(--ink)'; svg.innerHTML = s;
+    host.onmousemove = e => {
+      const r = host.getBoundingClientRect(), px = e.clientX - r.left; if (px < L) { tip.hidden = true; return; }
+      const t = t0 + (px - L) / (W - L - R) * (t1 - t0);
+      const rows = series.map((se, i) => { let best = null; for (const p of se.pts) if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p; return best && { i, n: se.name, p: best }; }).filter(Boolean);
+      if (!rows.length) return;
+      const tx = x(rows[0].p[0]); const hl = svg.querySelector('#hl'); hl.setAttribute('x1', tx); hl.setAttribute('x2', tx); hl.setAttribute('visibility', 'visible');
+      tip.replaceChildren(el('div', { textContent: clock(rows[0].p[0]) }), ...rows.slice(0, 10).map(r => el('div', { textContent: r.n + ': ' + fmtU(r.p[1], unit) })));
+      tip.hidden = false; tip.style.top = '8px'; tip.style.left = (px > W / 2 ? px - tip.offsetWidth - 12 : px + 12) + 'px';
+    };
+    host.onmouseleave = () => { tip.hidden = true; const hl = svg.querySelector('#hl'); hl && hl.setAttribute('visibility', 'hidden'); };
+  };
+  host._ro = new ResizeObserver(draw); host._ro.observe(host);
+  if (o.legend) { const lg = el('div', { className: 'legend' }); series.forEach((se, i) => { const last = se.pts[se.pts.length - 1]; lg.append(el('span', {}, [el('i', { style: 'background:' + PAL[i % PAL.length] }), se.name + (last ? ' · ' + fmtU(last[1], unit) : '')])); }); o.legend.replaceChildren(lg); }
+}
+function spark(vals) {
+  if (vals.length < 2) return '';
+  const mx = Math.max(...vals, 1e-9), w = 90, h = 22;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}"><polyline fill="none" style="stroke:var(--acc)" stroke-width="1.5" points="${vals.map((v, i) => (i / (vals.length - 1) * w).toFixed(1) + ',' + (h - 2 - v / mx * (h - 4)).toFixed(1)).join(' ')}"/></svg>`;
+}
+
+const MON = { hist: [], pod: new Map(), last: null, metrics: null, sort: 'cpu', ctx: '', busy: false };
+async function sampleMetrics() {
+  if (MON.busy || !st.started) return; MON.busy = true;
+  try {
+    if (MON.ctx !== st.ctx) { MON.hist = []; MON.pod = new Map(); MON.last = null; MON.ctx = st.ctx; }
+    const [tn, tp, nj, pj] = await Promise.all([kc(['top', 'nodes', '--no-headers'], { quiet: 'auto', timeout: 20000 }), kc(['top', 'pods', '-A', '--no-headers'], { quiet: 'auto', timeout: 20000 }),
+      kc(['get', 'nodes', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' }), kc(['get', 'pods', '-A', '-o', 'json', '--request-timeout=10s'], { quiet: 'auto' })]);
+    if (nj.code !== 0) return;
+    const t = Date.now(), useN = {}, useP = {};
+    MON.metrics = tn.code === 0;
+    if (tn.code === 0) for (const l of tn.stdout.trim().split('\n')) { const x = l.trim().split(/\s+/); if (x.length >= 4) useN[x[0]] = { cpu: parseCpu(x[1]), mem: parseMem(x[3]) }; }
+    if (tp.code === 0) for (const l of tp.stdout.trim().split('\n')) { const x = l.trim().split(/\s+/); if (x.length >= 4) useP[x[0] + '/' + x[1]] = { cpu: parseCpu(x[2]), mem: parseMem(x[3]) }; }
+    const nodes = (json(nj, {}).items || []).map(n => ({ name: n.metadata.name, ready: isNodeReady(n), cpuA: parseCpu(n.status.allocatable?.cpu), memA: parseMem(n.status.allocatable?.memory), podsA: +(n.status.allocatable?.pods || 0), cpuR: 0, cpuL: 0, memR: 0, memL: 0, pods: 0, use: useN[n.metadata.name] }));
+    const byNode = Object.fromEntries(nodes.map(n => [n.name, n]));
+    const pods = [];
+    for (const p of json(pj, {}).items || []) {
+      if (['Succeeded', 'Failed'].includes(p.status?.phase)) continue;
+      let cpuR = 0, cpuL = 0, memR = 0, memL = 0, noCpuL = false, noMemL = false;
+      for (const c of p.spec.containers || []) { const r = c.resources || {}; cpuR += parseCpu(r.requests?.cpu); memR += parseMem(r.requests?.memory); if (r.limits?.cpu) cpuL += parseCpu(r.limits.cpu); else noCpuL = true; if (r.limits?.memory) memL += parseMem(r.limits.memory); else noMemL = true; }
+      const key = p.metadata.namespace + '/' + p.metadata.name, s = podState(p);
+      const o = { key, ns: p.metadata.namespace, name: p.metadata.name, node: p.spec.nodeName, cpuR, memR, cpuL: noCpuL ? 0 : cpuL, memL: noMemL ? 0 : memL, restarts: s.restarts, state: s, use: useP[key] };
+      pods.push(o);
+      const n = byNode[o.node]; if (n) { n.cpuR += cpuR; n.memR += memR; n.cpuL += cpuL; n.memL += memL; n.pods++; }
+      if (o.use) { const h = MON.pod.get(key) || []; h.push([t, o.use.cpu, o.use.mem]); if (h.length > 120) h.shift(); MON.pod.set(key, h); }
+    }
+    const sum = (a, f) => a.reduce((x, y) => x + (f(y) || 0), 0);
+    const tot = { cpuA: sum(nodes, n => n.cpuA), memA: sum(nodes, n => n.memA), cpuR: sum(nodes, n => n.cpuR), memR: sum(nodes, n => n.memR), cpu: sum(nodes, n => n.use?.cpu), mem: sum(nodes, n => n.use?.mem) };
+    if (MON.metrics) { MON.hist.push({ t, cpu: tot.cpu, mem: tot.mem, cpuA: tot.cpuA, memA: tot.memA, nodes: Object.fromEntries(nodes.map(n => [n.name, n.use])) }); if (MON.hist.length > 240) MON.hist.shift(); }
+    const live = new Set(pods.map(p => p.key)); for (const k of MON.pod.keys()) if (!live.has(k)) MON.pod.delete(k);
+    MON.last = { t, nodes, pods, tot };
+    if (st.view === 'monitor' && $('#dlg').hidden) V.monitor.render();
+  } finally { MON.busy = false; }
+}
+setInterval(() => { if (st.started && !document.hidden) sampleMetrics(); }, 15000);
+
+V.monitor = { label: 'Risorse', group: 'Monitoraggio',
+  async load() { if (MON.last && MON.ctx === st.ctx) this.render(); await sampleMetrics(); if (st.view === 'monitor') this.render(); },
+  render() {
+    const v = $('#view'), d = MON.last;
+    if (!d) { v.innerHTML = '<div class="vh"><h2>Risorse</h2><span class="count">raccolta dati…</span></div>'; return; }
+    const keepScroll = $('main').scrollTop;
+    const nsSel = st.ns === '*' ? null : st.ns, T = d.tot;
+    const pods = d.pods.filter(p => (!nsSel || p.ns === nsSel) && match(p.name, p.ns));
+    const meter = p => isNaN(p) ? '—' : `<div class="meter"><div class="t"><i class="${p >= 80 ? 'hi' : ''}" style="width:${Math.min(100, p)}%"></i></div><span>${p}%</span></div>`;
+    const card = (k, val, s) => `<div class="card"><div class="k">${esc(k)}</div><div class="v">${val}</div><div class="s">${s}</div></div>`;
+    const cpuP = pct(T.cpu, T.cpuA), memP = pct(T.mem, T.memA);
+    // per namespace
+    const ns = {}; for (const p of d.pods) { const o = ns[p.ns] ||= { cpu: 0, mem: 0, cpuR: 0, memR: 0, n: 0 }; o.n++; o.cpuR += p.cpuR; o.memR += p.memR; if (p.use) { o.cpu += p.use.cpu; o.mem += p.use.mem; } }
+    const nsList = Object.entries(ns), mxC = Math.max(...nsList.map(x => MON.metrics ? x[1].cpu : x[1].cpuR), 1), mxM = Math.max(...nsList.map(x => MON.metrics ? x[1].mem : x[1].memR), 1);
+    const nsBars = (key, mx, f) => nsList.sort((a, b) => (MON.metrics ? b[1][key] - a[1][key] : b[1][key + 'R'] - a[1][key + 'R'])).slice(0, 12).map(([n, o]) => { const val = MON.metrics ? o[key] : o[key + 'R']; return `<div class="bar"><span class="m" title="${esc(n)}">${esc(n)}</span><div class="t"><i style="width:${(val / mx * 100).toFixed(1)}%"></i></div><b>${esc(f(val))}</b></div>`; }).join('');
+    const sorted = [...pods].sort((a, b) => MON.sort === 'mem' ? (b.use?.mem ?? -1) - (a.use?.mem ?? -1) : MON.sort === 'restart' ? b.restarts - a.restarts : (b.use?.cpu ?? -1) - (a.use?.cpu ?? -1)).slice(0, 60);
+    const podRows = sorted.map(p => { const h = MON.pod.get(p.key) || [];
+      return `<tr><td class="m">${esc(p.name)}</td>${cell(p.ns)}${cell(p.use ? fmtM(p.use.cpu) : '—', 'n')}<td>${p.cpuL ? meter(pct(p.use?.cpu, p.cpuL)) : '<span class="hint">nessun limite</span>'}</td>${cell(p.use ? fmtB(p.use.mem) : '—', 'n')}<td>${p.memL ? meter(pct(p.use?.mem, p.memL)) : '<span class="hint">nessun limite</span>'}</td>${cell(fmtM(p.cpuR) + ' / ' + fmtB(p.memR), 'n')}${cell(p.restarts, 'n')}<td>${spark(h.map(x => MON.sort === 'mem' ? x[2] : x[1]))}</td></tr>`; });
+    const nodeRows = d.nodes.map(n => `<tr><td class="m">${esc(n.name)}</td>${cell(dot(n.ready ? 'Ready' : 'NotReady', n.ready ? '' : 'bad'))}<td>${meter(pct(n.use?.cpu, n.cpuA))}</td><td>${meter(pct(n.use?.mem, n.memA))}</td>${cell(pct(n.cpuR, n.cpuA) + '% / ' + pct(n.cpuL, n.cpuA) + '%', 'n')}${cell(pct(n.memR, n.memA) + '% / ' + pct(n.memL, n.memA) + '%', 'n')}${cell(n.pods + '/' + n.podsA, 'n')}</tr>`);
+    v.innerHTML = `<div class="vh"><h2>Risorse</h2><span class="count">${esc(st.ctx)} · aggiornato alle ${esc(new Date(d.t).toLocaleTimeString('it-IT'))} · campione ogni 15 s</span></div>
+      ${MON.metrics ? '' : '<p class="err">metrics-server non risponde: vedi solo richieste e limiti, non l\'uso reale. <button class="sm" id="msInstall">Installa metrics-server</button></p>'}
+      <div class="cards">${card('CPU in uso', MON.metrics ? esc(fmtM(T.cpu)) : '—', MON.metrics ? `${cpuP}% di ${esc(fmtM(T.cpuA))} core${cpuP >= 80 ? ' · <b>alta</b>' : ''}` : 'serve metrics-server')}
+        ${card('Memoria in uso', MON.metrics ? esc(fmtB(T.mem)) : '—', MON.metrics ? `${memP}% di ${esc(fmtB(T.memA))}${memP >= 80 ? ' · <b>alta</b>' : ''}` : 'serve metrics-server')}
+        ${card('CPU richiesta', pct(T.cpuR, T.cpuA) + '%', esc(fmtM(T.cpuR)) + ' prenotati dai pod')}${card('Memoria richiesta', pct(T.memR, T.memA) + '%', esc(fmtB(T.memR)) + ' prenotati dai pod')}
+        ${card('Pod attivi', d.pods.length, d.pods.filter(p => !p.cpuL || !p.memL).length + ' senza limiti')}</div>
+      <div class="grid2"><div><div class="sec" style="margin-top:0">CPU del cluster</div><div class="chart" id="chCpu"></div><div id="lgCpu"></div></div>
+        <div><div class="sec" style="margin-top:0">Memoria del cluster</div><div class="chart" id="chMem"></div><div id="lgMem"></div></div></div>
+      <div class="sec">Nodi</div>${table([{ l: 'Nodo' }, { l: 'Stato' }, { l: 'Uso CPU' }, { l: 'Uso memoria' }, { l: 'CPU rich./lim.', n: 1 }, { l: 'Mem. rich./lim.', n: 1 }, { l: 'Pod', n: 1 }], nodeRows, 'Nessun nodo')}
+      <div class="grid2" style="margin-top:6px"><div><div class="sec">CPU per namespace${MON.metrics ? '' : ' (richieste)'}</div><div class="bars">${nsBars('cpu', mxC, fmtM) || '<span class="hint">Nessun dato</span>'}</div></div>
+        <div><div class="sec">Memoria per namespace${MON.metrics ? '' : ' (richieste)'}</div><div class="bars">${nsBars('mem', mxM, fmtB) || '<span class="hint">Nessun dato</span>'}</div></div></div>
+      <div class="vh" style="margin-top:22px;margin-bottom:8px"><div class="sec" style="margin:0">Pod${nsSel ? ' in ' + esc(nsSel) : ''}</div><span class="count">${pods.length > 60 ? 'primi 60 di ' + pods.length : pods.length}</span><span class="grow"></span>
+        <span class="seg">${[['cpu', 'CPU'], ['mem', 'Memoria'], ['restart', 'Restart']].map(([k, l]) => `<button data-sort="${k}" aria-pressed="${MON.sort === k}">${l}</button>`).join('')}</span></div>
+      ${table([{ l: 'Pod' }, { l: 'Namespace' }, { l: 'CPU', n: 1 }, { l: '% limite CPU' }, { l: 'Memoria', n: 1 }, { l: '% limite mem.' }, { l: 'Richieste', n: 1 }, { l: 'Restart', n: 1 }, { l: 'Andamento' }], podRows, 'Nessun pod')}`;
+    const H = MON.hist, nodeNames = d.nodes.map(n => n.name);
+    const multi = nodeNames.length > 1;
+    lineChart($('#chCpu'), multi ? nodeNames.map(n => ({ name: n, pts: H.filter(h => h.nodes[n]).map(h => [h.t, h.nodes[n].cpu]) })) : [{ name: 'in uso', pts: H.map(h => [h.t, h.cpu]) }, { name: 'allocabile', pts: H.map(h => [h.t, h.cpuA]) }], 'mcpu', { legend: $('#lgCpu'), empty: MON.metrics ? undefined : 'Serve metrics-server' });
+    lineChart($('#chMem'), multi ? nodeNames.map(n => ({ name: n, pts: H.filter(h => h.nodes[n]).map(h => [h.t, h.nodes[n].mem]) })) : [{ name: 'in uso', pts: H.map(h => [h.t, h.mem]) }, { name: 'allocabile', pts: H.map(h => [h.t, h.memA]) }], 'bytes', { legend: $('#lgMem'), empty: MON.metrics ? undefined : 'Serve metrics-server' });
+    $('main').scrollTop = keepScroll;
+    v.ondblclick = null;
+    v.onclick = e => { const t = e.target; if (t.id === 'msInstall') installMetrics(); if (t.dataset.sort) { MON.sort = t.dataset.sort; this.render(); } };
+  } };
+
+/* ================= Prometheus e Grafana ================= */
+const PQ = [
+  ['CPU per namespace', 'sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))', 'cores'],
+  ['Memoria per namespace', 'sum by (namespace) (container_memory_working_set_bytes{container!=""})', 'bytes'],
+  ['Top 10 pod per CPU', 'topk(10, sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{container!=""}[5m])))', 'cores'],
+  ['Top 10 pod per memoria', 'topk(10, sum by (namespace, pod) (container_memory_working_set_bytes{container!=""}))', 'bytes'],
+  ['CPU dei nodi %', '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])))', 'pct'],
+  ['Memoria dei nodi %', '100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)', 'pct'],
+  ['Rete in ingresso per namespace', 'sum by (namespace) (rate(container_network_receive_bytes_total[5m]))', 'Bps'],
+  ['Rete in uscita per namespace', 'sum by (namespace) (rate(container_network_transmit_bytes_total[5m]))', 'Bps'],
+  ['Restart nell\'ultima ora', 'sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[1h])) > 0', 'count'],
+  ['Target Prometheus attivi', 'sum by (job) (up)', 'count'],
+];
+const RANGES = [['15m', 900], ['1h', 3600], ['6h', 21600], ['24h', 86400]];
+const cfgGet = k => { try { return JSON.parse(load(k) || 'null'); } catch { return null; } };
+const PROM = { q: PQ[0][1], unit: PQ[0][2], range: 3600, found: null, res: null, err: '' };
+async function promApi(path, params) {
+  const c = cfgGet('prom_' + st.ctx); if (!c) throw new Error('Prometheus non configurato.');
+  const qs = new URLSearchParams(params).toString();
+  let r;
+  if (c.mode === 'url') r = await sh(['curl', '-sS', '--max-time', '30', c.url.replace(/\/$/, '') + path + '?' + qs], { quiet: 'auto', timeout: 40000 });
+  else r = await kc(['get', '--raw', `/api/v1/namespaces/${c.ns}/services/${c.svc}:${c.port}/proxy${path}?${qs}`], { quiet: 'auto', timeout: 40000 });
+  if (r.code !== 0) throw new Error((r.stderr || r.stdout || 'errore').trim().slice(0, 400));
+  let j; try { j = JSON.parse(r.stdout); } catch { throw new Error('Risposta non valida da Prometheus.'); }
+  if (j.status !== 'success') throw new Error(j.error || 'Query fallita.');
+  return j.data;
+}
+async function detectMon() {
+  const r = await kc(['get', 'services', '-A', '-o', 'json', '--request-timeout=10s']);
+  const svcs = (json(r, {}).items || []).map(s => ({ ns: s.metadata.namespace, name: s.metadata.name, ports: (s.spec.ports || []).map(p => p.port) }));
+  const prom = svcs.filter(s => /prometheus/i.test(s.name) && !/operator|alertmanager|node-exporter|kube-state|pushgateway|adapter|blackbox|operated/i.test(s.name))
+    .map(s => ({ ...s, port: s.ports.includes(9090) ? 9090 : s.ports.includes(80) ? 80 : s.ports[0] }));
+  const graf = svcs.filter(s => /grafana/i.test(s.name) && !/agent|operator/i.test(s.name)).map(s => ({ ...s, port: s.ports.includes(80) ? 80 : s.ports.includes(3000) ? 3000 : s.ports[0] }));
+  const alert = svcs.filter(s => /alertmanager/i.test(s.name) && !/operated/i.test(s.name)).map(s => ({ ...s, port: s.ports.includes(9093) ? 9093 : s.ports[0] }));
+  PROM.found = { prom, graf, alert };
+  if (prom[0] && !cfgGet('prom_' + st.ctx)) save('prom_' + st.ctx, JSON.stringify({ mode: 'svc', ns: prom[0].ns, svc: prom[0].name, port: prom[0].port }));
+  if (graf[0] && !cfgGet('graf_' + st.ctx)) save('graf_' + st.ctx, JSON.stringify({ ns: graf[0].ns, svc: graf[0].name, port: graf[0].port }));
+}
+async function runProm() {
+  const out = $('#pqOut'); if (!out) return;
+  PROM.err = ''; $('#pqStatus').textContent = 'Query in corso…';
+  try {
+    const end = Math.floor(Date.now() / 1000), start = end - PROM.range, step = Math.max(15, Math.round(PROM.range / 150));
+    const d = await promApi('/api/v1/query_range', { query: PROM.q, start, end, step });
+    let series = (d.result || []).map(s => { const lb = Object.entries(s.metric || {}).filter(([k]) => k !== '__name__').map(([k, v]) => k === 'namespace' || k === 'pod' || k === 'instance' || k === 'job' ? v : k + '=' + v); return { name: lb.join(' · ') || s.metric?.__name__ || 'valore', pts: (s.values || []).map(([t, v]) => [t * 1000, parseFloat(v)]).filter(p => isFinite(p[1])) }; });
+    series.sort((a, b) => (b.pts.at(-1)?.[1] ?? 0) - (a.pts.at(-1)?.[1] ?? 0));
+    const more = series.length > 12; series = series.slice(0, 12);
+    PROM.res = series;
+    $('#pqStatus').textContent = `${(d.result || []).length} serie${more ? ', mostrate le prime 12' : ''} · passo ${step}s`;
+    lineChart($('#pqChart'), series, PROM.unit, { legend: $('#pqLegend'), max: PROM.unit === 'pct' ? 100 : undefined, empty: 'La query non ha restituito dati.' });
+  } catch (e) { $('#pqStatus').textContent = ''; $('#pqChart').replaceChildren(el('div', { className: 'empty', textContent: e.message, style: 'position:absolute;inset:0;display:grid;place-items:center;padding:20px;color:var(--acc)' })); $('#pqLegend').replaceChildren(); }
+}
+async function openGrafana() {
+  const g = cfgGet('graf_' + st.ctx); if (!g) return log('Grafana non configurato.', 'err');
+  const ex = fwds.find(f => f.target === 'svc/' + g.svc && f.ns === g.ns && f.status !== 'terminato');
+  if (!ex) { startForward('svc', g.ns, g.svc, 3000, g.port, true); log('Avvio del port-forward verso Grafana su localhost:3000…', 'ok'); }
+  setTimeout(() => st.view === 'integr' && V.integr.render(), 2500);
+}
+async function grafanaPassword() {
+  const g = cfgGet('graf_' + st.ctx); if (!g) return;
+  const r = await kc(['get', 'secret', g.svc, '-n', g.ns, '-o', 'json']);
+  const data = json(r, {}).data || {};
+  if (!data['admin-password']) return showText('Credenziali Grafana', 'Non ho trovato il secret "' + g.svc + '" con la chiave admin-password nel namespace ' + g.ns + '.');
+  showText('Credenziali Grafana', 'Utente: ' + (data['admin-user'] ? b64text(data['admin-user']) : 'admin') + '\nPassword: ' + b64text(data['admin-password']));
+}
+async function installStack() {
+  if (!await confirmBox('Installare kube-prometheus-stack (Prometheus, Grafana, Alertmanager, node-exporter, kube-state-metrics) nel namespace "monitoring" con Helm? Richiede qualche minuto e circa 1-2 GB di memoria nel cluster.', 'Installa')) return;
+  await helm(['repo', 'add', 'prometheus-community', 'https://prometheus-community.github.io/helm-charts', '--force-update'], { quiet: false });
+  log('Installazione di kube-prometheus-stack in corso, può richiedere qualche minuto…', 'ok');
+  const r = await helm(['upgrade', '--install', 'kube-prometheus-stack', 'prometheus-community/kube-prometheus-stack', '-n', 'monitoring', '--create-namespace'], { quiet: false });
+  if (r.code === 0) { log('kube-prometheus-stack installato. Attendi che i pod siano pronti, poi premi "Rileva".', 'ok'); await detectMon(); if (st.view === 'integr') V.integr.render(); }
+}
+V.integr = { label: 'Prometheus e Grafana', group: 'Monitoraggio',
+  async load() { if (!PROM.found || PROM.ctx !== st.ctx) { PROM.ctx = st.ctx; this.render(); await detectMon(); } if (st.view === 'integr') this.render(); },
+  render() {
+    const v = $('#view'), f = PROM.found, pc = cfgGet('prom_' + st.ctx), gc = cfgGet('graf_' + st.ctx);
+    const gf = gc && fwds.find(x => x.target === 'svc/' + gc.svc && x.ns === gc.ns && x.status === 'attivo');
+    const opts = (list, cur) => (list || []).map(s => `<option value="${esc(s.ns + '|' + s.name + '|' + s.port)}" ${cur && cur.ns === s.ns && cur.svc === s.name ? 'selected' : ''}>${esc(s.ns + '/' + s.name + ':' + s.port)}</option>`).join('');
+    v.innerHTML = `<div class="vh"><h2>Prometheus e Grafana</h2><span class="count">${f ? `${f.prom.length} Prometheus, ${f.graf.length} Grafana, ${f.alert.length} Alertmanager trovati in ${esc(st.ctx)}` : 'ricerca dei servizi…'}</span><span class="grow"></span><button id="detect">Rileva</button></div>
+      ${f && !f.prom.length && !pc ? `<div class="card" style="margin-bottom:16px"><h3>Nessun Prometheus nel cluster</h3><p>Puoi installare lo stack completo con un clic, oppure indicare l'URL di un Prometheus esterno qui sotto.</p><button class="pri" id="stack">Installa kube-prometheus-stack</button></div>` : ''}
+      <div class="cols" style="margin-bottom:16px">
+        <div class="card"><h3>Prometheus</h3><p>${pc ? (pc.mode === 'url' ? 'URL: ' + esc(pc.url) : 'Servizio ' + esc(pc.ns + '/' + pc.svc + ':' + pc.port) + ', letto tramite l\'API di Kubernetes, senza port-forward.') : 'Non configurato.'}</p>
+          <div class="row"><select id="pSvc" style="flex:1"><option value="">— servizio nel cluster —</option>${opts(f?.prom, pc?.mode === 'svc' && pc)}</select></div>
+          <div class="row" style="margin-top:8px"><input type="text" id="pUrl" placeholder="oppure URL, es. http://localhost:9090" value="${esc(pc?.mode === 'url' ? pc.url : '')}"><button id="pSave">Usa</button></div></div>
+        <div class="card"><h3>Grafana</h3><p>${gc ? 'Servizio ' + esc(gc.ns + '/' + gc.svc + ':' + gc.port) : 'Non configurato.'}${gf ? ` · aperto su <a href="http://localhost:${gf.lp}">localhost:${gf.lp}</a>` : ''}</p>
+          <div class="row"><select id="gSvc" style="flex:1"><option value="">— servizio nel cluster —</option>${opts(f?.graf, gc)}</select></div>
+          <div class="row" style="margin-top:8px"><button class="pri" id="gOpen" ${gc ? '' : 'disabled'}>${gf ? 'Port-forward attivo' : 'Apri Grafana'}</button><button id="gPass" ${gc ? '' : 'disabled'}>Credenziali admin</button>${f?.alert[0] ? `<button id="aOpen">Apri Alertmanager</button>` : ''}</div></div>
+      </div>
+      <div class="sec">Query PromQL</div>
+      <div class="row" style="margin-bottom:8px"><select id="pqPreset"><option value="">Query predefinite…</option>${PQ.map((p, i) => `<option value="${i}">${esc(p[0])}</option>`).join('')}</select>
+        <span class="seg">${RANGES.map(([l, s]) => `<button data-range="${s}" aria-pressed="${PROM.range === s}">${l}</button>`).join('')}</span>
+        <select id="pqUnit">${[['auto', 'numero'], ['cores', 'core CPU'], ['bytes', 'byte'], ['Bps', 'byte/s'], ['pct', '%'], ['count', 'conteggio']].map(([k, l]) => `<option value="${k}" ${PROM.unit === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="row" style="margin-bottom:10px"><input type="text" id="pq" class="m" value="${esc(PROM.q)}" spellcheck="false" style="font-family:'Geist Mono',monospace"><button class="pri" id="pqRun" ${pc ? '' : 'disabled'}>Esegui</button></div>
+      <p class="hint" id="pqStatus">${pc ? '' : 'Configura Prometheus per eseguire le query.'}</p>
+      <div class="chart" id="pqChart" style="height:300px;margin-top:6px"></div><div id="pqLegend"></div>`;
+    if (pc) runProm(); else lineChart($('#pqChart'), [], 'auto', { empty: 'Configura Prometheus per vedere i grafici.' });
+    v.ondblclick = null;
+    $('#pq').onkeydown = e => { if (e.key === 'Enter') { PROM.q = e.target.value; runProm(); } };
+    $('#pqPreset').onchange = e => { const p = PQ[e.target.value]; if (!p) return; PROM.q = p[1]; PROM.unit = p[2]; $('#pq').value = p[1]; $('#pqUnit').value = p[2]; runProm(); };
+    $('#pqUnit').onchange = e => { PROM.unit = e.target.value; if (PROM.res) lineChart($('#pqChart'), PROM.res, PROM.unit, { legend: $('#pqLegend'), max: PROM.unit === 'pct' ? 100 : undefined }); };
+    $('#pSvc').onchange = e => { if (!e.target.value) return; const [ns, svc, port] = e.target.value.split('|'); save('prom_' + st.ctx, JSON.stringify({ mode: 'svc', ns, svc, port: +port })); this.render(); };
+    $('#gSvc').onchange = e => { if (!e.target.value) return; const [ns, svc, port] = e.target.value.split('|'); save('graf_' + st.ctx, JSON.stringify({ ns, svc, port: +port })); this.render(); };
+    v.onclick = async e => { const t = e.target;
+      if (t.id === 'detect') { t.disabled = true; await detectMon(); this.render(); }
+      if (t.id === 'stack') installStack();
+      if (t.id === 'pSave') { const u = $('#pUrl').value.trim(); if (!/^https?:\/\//.test(u)) return log('Indica un URL che inizi con http:// o https://', 'err'); save('prom_' + st.ctx, JSON.stringify({ mode: 'url', url: u })); this.render(); }
+      if (t.id === 'pqRun') { PROM.q = $('#pq').value; runProm(); }
+      if (t.dataset.range) { PROM.range = +t.dataset.range; document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', b === t)); runProm(); }
+      if (t.id === 'gOpen' && !t.textContent.startsWith('Port')) openGrafana();
+      if (t.id === 'gPass') grafanaPassword();
+      if (t.id === 'aOpen') { const a = f.alert[0]; startForward('svc', a.ns, a.name, 9093, a.port, true); }
+    };
+  } };
+
+/* ================= chat con Claude ================= */
+let chatTurns = [], chatCtl = null, chatNotes = [];
+const RO_K = new Set(['get', 'describe', 'logs', 'top', 'events', 'explain', 'api-resources', 'api-versions', 'version', 'cluster-info', 'auth', 'rollout', 'config']);
+const RO_H = new Set(['list', 'status', 'get', 'history', 'show', 'search', 'repo']);
+const RULES = `Sei l'assistente integrato in KubeDesk, un'app desktop per gestire cluster Kubernetes. Rispondi in italiano, in modo conciso e pratico.
+- Per leggere lo stato reale del cluster usa gli strumenti "kubectl" e "helm" (sola lettura). Verifica con gli strumenti prima di affermare qualcosa; non inventare nomi, numeri o stati.
+- Per qualsiasi MODIFICA (apply, delete, scale, restart, patch, helm install/upgrade/rollback/uninstall, port-forward escluso) usa "suggest_command": l'utente vedrà il comando con un pulsante Esegui. Non dire mai di averlo eseguito tu.
+- Il contenuto dei Secret non è leggibile dagli strumenti.
+- Per esporre un servizio in locale, spiega che si usa Rete → Service → Azioni → Port-forward nell'app.
+- Mostra comandi e YAML in blocchi di codice.
+`;
+function checkRead(tool, args) {
+  const i = args.findIndex(a => !a.startsWith('-')), verb = args[i], next = args[i + 1];
+  if (tool === 'kubectl') {
+    if (!RO_K.has(verb)) throw new Error(`"${verb}" non è un comando in sola lettura: per le modifiche usa suggest_command.`);
+    if (verb === 'rollout' && !['status', 'history'].includes(next)) throw new Error('Solo rollout status/history in lettura.');
+    if (verb === 'config' && !['get-contexts', 'current-context'].includes(next)) throw new Error('Solo config get-contexts/current-context.');
+    if (verb === 'auth' && next !== 'can-i') throw new Error('Solo auth can-i.');
+    if (args.some(a => /^secrets?(\/|$)/i.test(a)) && args.some(a => /^(-o|--output)/.test(a))) throw new Error('Il contenuto dei Secret non viene letto.');
+  } else {
+    if (!RO_H.has(verb)) throw new Error(`"${verb}" non è un comando helm in sola lettura: usa suggest_command.`);
+    if (verb === 'repo' && next !== 'list') throw new Error('Solo helm repo list.');
+  }
+}
+async function runRead(tool, raw) {
+  if (!Array.isArray(raw)) throw new Error('args deve essere una lista di stringhe');
+  let args = raw.map(String); if (args[0] === tool) args = args.slice(1);
+  args = args.filter(a => !/^(-w|--watch|--watch-only|-f|--follow)(=.*)?$/.test(a) && !/^--(context|kube-context|kubeconfig)(=|$)/.test(a));
+  checkRead(tool, args);
+  if (args.includes('logs') && !args.some(a => a.startsWith('--tail'))) args.push('--tail=200');
+  chatActivity(tool + ' ' + args.join(' '));
+  const r = await (tool === 'kubectl' ? kc : helm)(args, { quiet: 'auto', timeout: 60000 });
+  let out = (r.stdout + (r.code !== 0 ? `\n[exit ${r.code}] ${r.stderr}` : '')).trim() || '(nessun output)';
+  if (out.length > 24000) out = out.slice(0, 24000) + '\n…[troncato: restringi la richiesta]';
+  return out;
+}
+function chatTools() {
+  const argsSchema = d => ({ type: 'object', properties: { args: { type: 'array', items: { type: 'string' }, description: d } }, required: ['args'] });
+  return [
+    { name: 'kubectl', description: 'Esegue kubectl IN SOLA LETTURA sul cluster selezionato nell\'app: get, describe, logs, top, events, explain, api-resources, version, rollout status/history, auth can-i. Argomenti senza "kubectl" e senza --context. Restituisce l\'output testuale (max 24k caratteri): preferisci filtri (-n, -l, --field-selector, -o wide, custom-columns).',
+      inputSchema: argsSchema('es. ["get","pods","-n","argocd","-o","wide"]'), execute: ({ args }) => runRead('kubectl', args) },
+    { name: 'helm', description: 'Esegue helm IN SOLA LETTURA: list, status, get values|manifest|notes, history, show values|chart, search repo, repo list. Argomenti senza "helm".',
+      inputSchema: argsSchema('es. ["list","-A"]'), execute: ({ args }) => runRead('helm', args) },
+    { name: 'promql', description: 'Esegue una query PromQL istantanea sul Prometheus configurato nell\'app (sola lettura). Restituisce fino a 50 serie con etichette e valore. Usalo per CPU, memoria, rete, restart, errori nel tempo (es. rate(...[5m])).',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+      execute: async ({ query }) => { chatActivity('promql ' + String(query)); const d = await promApi('/api/v1/query', { query: String(query) }); const res = (d.result || []).slice(0, 50).map(s => JSON.stringify(s.metric || {}) + ' = ' + (s.value ? s.value[1] : JSON.stringify(s.values?.slice(-1)))); return (res.join('\n') || '(nessun risultato)').slice(0, 20000); } },
+    { name: 'suggest_command', description: 'Propone all\'utente un comando che MODIFICA il cluster. Non viene eseguito: l\'utente vede il comando e un pulsante Esegui. Restituisce solo la conferma che la proposta è stata mostrata.',
+      inputSchema: { type: 'object', properties: { argv: { type: 'array', items: { type: 'string' }, description: 'comando completo, il primo elemento è "kubectl" o "helm"' }, stdin: { type: 'string', description: 'testo da passare su stdin, es. un manifest per ["kubectl","apply","-f","-"]' }, reason: { type: 'string', description: 'perché, in una frase' } }, required: ['argv', 'reason'] },
+      execute: inp => { addSuggestion(inp); return 'Proposta mostrata all\'utente. NON è stata eseguita: lo sarà solo se l\'utente preme Esegui.'; } },
+  ];
+}
+async function snapshot() {
+  const [p, n, h] = await Promise.all([kc(['get', 'pods', '-A', '-o', 'json', '--request-timeout=8s'], { quiet: 'auto' }), kc(['get', 'nodes', '-o', 'wide', '--no-headers'], { quiet: 'auto' }), helm(['list', '-A', '-o', 'json'], { quiet: 'auto' })]);
+  const pods = json(p, {}).items || [], byNs = {}, bad = [];
+  for (const x of pods) { const s = podState(x); byNs[x.metadata.namespace] = (byNs[x.metadata.namespace] || 0) + 1; if (s.c === 'bad') bad.push(`${x.metadata.namespace}/${x.metadata.name} ${s.t} restart=${s.restarts}`); }
+  const rel = h.code === 0 ? json(h, []).map(r => `${r.namespace}/${r.name} ${r.chart} ${r.status}`) : ['helm non disponibile'];
+  const U = MON.last && MON.metrics ? `Uso risorse (metrics-server): CPU ${fmtM(MON.last.tot.cpu)} di ${fmtM(MON.last.tot.cpuA)}, memoria ${fmtB(MON.last.tot.mem)} di ${fmtB(MON.last.tot.memA)}. Pod più pesanti: ${[...MON.last.pods].filter(x => x.use).sort((a, b) => b.use.cpu - a.use.cpu).slice(0, 8).map(x => x.key + ' cpu=' + fmtM(x.use.cpu) + ' mem=' + fmtB(x.use.mem)).join('; ')}\n` : 'metrics-server non disponibile.\n';
+  const pc = cfgGet('prom_' + st.ctx);
+  return `\n${U}${pc ? 'Prometheus configurato: puoi usare lo strumento promql.\n' : 'Prometheus non configurato nell\'app.\n'}Stato attuale (raccolto ora dall'app):\nContesto: ${st.ctx || '?'}  · namespace selezionato nell'app: ${st.ns === '*' ? 'tutti' : st.ns}  · sezione aperta: ${V[st.view]?.label || ''}\nNodi:\n${n.code === 0 ? n.stdout.trim() : 'non raggiungibili'}\nPod per namespace: ${Object.entries(byNs).map(([k, v]) => k + '=' + v).join(', ') || 'nessuno'}\nPod con problemi: ${bad.slice(0, 40).join('; ') || 'nessuno'}\nRelease Helm: ${rel.slice(0, 60).join('; ') || 'nessuna'}\n`;
+}
+const lastAssistant = () => { const a = document.querySelectorAll('#chatLog .msg.assistant'); return a[a.length - 1]; };
+const chatScroll = () => { const l = $('#chatLog'); l.scrollTop = l.scrollHeight; };
+function bubble(role, text) { const d = el('div', { className: 'msg ' + role }); if (text != null) d.textContent = text; $('#chatLog').append(d); chatScroll(); return d; }
+function renderMd(node, text) {
+  node.replaceChildren();
+  String(text).split(/```[\w-]*\n?/).forEach((part, i) => { if (!part.trim()) return; node.append(i % 2 ? el('pre', { textContent: part.replace(/\n$/, '') }) : el('div', { className: 'tx', textContent: part.replace(/^\n+|\n+$/g, '') })); });
+}
+function chatActivity(t) { const live = lastAssistant(); const a = el('div', { className: 'act-line', textContent: '↳ ' + t }); live ? live.before(a) : $('#chatLog').append(a); chatScroll(); }
+function addSuggestion(inp) {
+  let argv = Array.isArray(inp.argv) ? inp.argv.map(String) : [];
+  const tool = argv[0];
+  const card = el('div', { className: 'sug' }, [el('div', { className: 'k', textContent: 'Comando proposto' }), el('div', { textContent: String(inp.reason || '') }), el('code', { textContent: argv.join(' ') })]);
+  if (inp.stdin) card.append(el('pre', { textContent: String(inp.stdin) }));
+  const out = el('pre', { hidden: true });
+  if (tool !== 'kubectl' && tool !== 'helm') card.append(el('div', { className: 'hint', textContent: 'Non eseguibile: sono ammessi solo comandi kubectl o helm.' }));
+  else {
+    const run = el('button', { className: 'pri sm', textContent: 'Esegui', type: 'button' }), skip = el('button', { className: 'sm', textContent: 'Ignora', type: 'button' });
+    skip.onclick = () => { run.remove(); skip.remove(); card.append(el('div', { className: 'hint', textContent: 'Ignorato.' })); };
+    run.onclick = async () => {
+      run.disabled = skip.disabled = true; run.textContent = 'In esecuzione…';
+      const args = argv.slice(1).filter(a => !/^--(context|kube-context|kubeconfig)(=|$)/.test(a));
+      const r = await (tool === 'kubectl' ? kc : helm)(args, { input: inp.stdin ? String(inp.stdin) : undefined, quiet: false });
+      const res = (r.stdout + (r.stderr ? '\n' + r.stderr : '')).trim() || '(nessun output)';
+      out.textContent = res; out.hidden = false; run.remove(); skip.remove();
+      card.append(el('div', { className: 'hint', textContent: r.code === 0 ? 'Eseguito.' : 'Terminato con errore (exit ' + r.code + ').' }));
+      chatNotes.push(`[Ho eseguito: ${argv.join(' ')} → exit ${r.code}]\n${res.slice(0, 3000)}`);
+      if (V[st.view]?.auto) reload();
+    };
+    card.append(el('div', { className: 'row' }, [run, skip]));
+  }
+  card.append(out);
+  const live = lastAssistant(); live ? live.before(card) : $('#chatLog').append(card); chatScroll();
+}
+function chatEmpty() {
+  const box = el('div', { className: 'starters' }, [el('p', { className: 'hint', textContent: 'Claude legge il cluster selezionato con kubectl e helm in sola lettura. Le modifiche te le propone come comandi da confermare.' })]);
+  ['Riassumi lo stato del cluster', 'Ci sono pod o release con problemi? Perché?', 'Come espongo argocd-server in locale?', 'Quali risorse consumano di più?'].forEach(s => box.append(el('button', { type: 'button', textContent: s, onclick: () => chatSend(s) })));
+  $('#chatLog').replaceChildren(box);
+}
+function chatOpen(open) {
+  $('#chat').hidden = !open; $('#app').classList.toggle('chat', open); save('chat', open ? '1' : '0');
+  $('#chatCtx').textContent = st.ctx;
+  if (open) { if (!$('#chatLog').children.length) chatEmpty(); $('#chatIn').focus(); }
+}
+function askAbout(text) { chatOpen(true); chatSend(text); }
+const CHAT_ERR = { not_granted: 'Non hai consentito all\'app di usare Claude.', sampling_disabled: 'Claude non è disponibile per questo account.', rate_limited: 'Troppe richieste o limite di utilizzo raggiunto: riprova più tardi.', session_expired: 'Sessione scaduta: accedi di nuovo all\'app Claude.', refused: 'Claude non ha risposto a questa richiesta.', prompt_too_large: 'Troppo contesto: inizia una nuova chat.', upstream_error: 'Errore temporaneo: riprova.' };
+async function chatSend(text) {
+  text = String(text || '').trim(); if (!text || chatCtl || !S) return;
+  if ($('#chatLog .starters')) $('#chatLog').replaceChildren();
+  bubble('user', text);
+  const content = (chatNotes.length ? chatNotes.join('\n\n') + '\n\n' : '') + text; chatNotes = [];
+  chatTurns.push({ role: 'user', content });
+  if (chatTurns.length > 30) chatTurns = chatTurns.slice(-30);
+  while (chatTurns.length && chatTurns[0].role !== 'user') chatTurns.shift();
+  const b = bubble('assistant'); b.append(el('span', { className: 'think', textContent: 'Sto raccogliendo lo stato del cluster…' }));
+  chatCtl = new AbortController(); const ctl = chatCtl;
+  $('#chatStop').hidden = false; $('#chatSend').disabled = true;
+  try {
+    const snap = await snapshot();
+    if (ctl.signal.aborted) throw { code: 'cancelled' };
+    b.firstChild && (b.firstChild.textContent = 'Sto pensando…');
+    const lim = await S.limits().catch(() => ({}));
+    const opts = { cache: false, signal: ctl.signal, onText: ({ text }) => { renderMd(b, text); chatScroll(); } };
+    if (lim.tools) opts.tools = chatTools();
+    const { text: ans, truncated } = await S([{ role: 'user', content: RULES + snap }, ...chatTurns], opts);
+    renderMd(b, ans); chatTurns.push({ role: 'assistant', content: ans });
+    if (truncated) b.append(el('div', { className: 'err', textContent: 'Risposta interrotta: chiedi qualcosa di più specifico.' }));
+  } catch (e) {
+    if (e && e.text) { renderMd(b, e.text); chatTurns.push({ role: 'assistant', content: e.text }); } else b.replaceChildren();
+    if (e && e.code !== 'cancelled') b.append(el('div', { className: 'err', textContent: CHAT_ERR[e.code] || 'Errore: ' + (e.code || e.message || e) }));
+    if (e && window.kubedeskElectron && e.message && e.code !== 'cancelled') { const last = b.lastChild; if (last) last.textContent = e.code === 'not_granted' ? 'Imposta la tua chiave API Anthropic con il pulsante "Chiave API" qui sopra.' : (CHAT_ERR[e.code] ? CHAT_ERR[e.code] + ' ' : '') + e.message; if (e.code === 'not_granted') apiKeyDialog(); }
+    else if (e && ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) { $('#chatSend').hidden = true; }
+  } finally {
+    chatCtl = null; $('#chatStop').hidden = true; $('#chatSend').disabled = false; chatScroll();
+  }
+}
+$('#chatForm').onsubmit = e => { e.preventDefault(); const v = $('#chatIn').value; $('#chatIn').value = ''; chatSend(v); };
+$('#chatIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#chatForm').requestSubmit(); } };
+$('#chatStop').onclick = () => chatCtl && chatCtl.abort();
+$('#chatNew').onclick = () => { if (chatCtl) chatCtl.abort(); chatTurns = []; chatNotes = []; chatEmpty(); };
+$('#chatClose').onclick = () => chatOpen(false);
+async function apiKeyDialog() {
+  const cfg = await window.kubedeskElectron.getConfig();
+  const key = el('input', { type: 'password', placeholder: cfg.hasKey ? 'chiave salvata: lascia vuoto per non cambiarla' : 'sk-ant-…', autocomplete: 'off' });
+  const model = el('input', { type: 'text', value: cfg.model });
+  openModal('Chiave API Anthropic', el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
+    el('p', { className: 'hint', textContent: 'La chat usa la tua chiave API (console.anthropic.com). Viene salvata solo su questo Mac, cifrata con il portachiavi di macOS. Le richieste sono a tuo carico.' }),
+    frow('Chiave API', key), frow('Modello', model)]),
+    [...(cfg.hasKey ? [{ label: 'Rimuovi chiave', cls: 'warn', fn: async () => { await window.kubedeskElectron.setConfig({ key: '' }); log('Chiave API rimossa.', 'ok'); } }] : []),
+      { label: 'Annulla' }, { label: 'Salva', cls: 'pri', fn: async () => { const c = { model: model.value.trim() }; if (key.value.trim()) c.key = key.value.trim(); await window.kubedeskElectron.setConfig(c); log('Impostazioni della chat salvate.', 'ok'); } }]);
+  key.focus();
+}
+if (window.kubedeskElectron) { $('#chatKey').hidden = false; $('#chatKey').onclick = apiKeyDialog; }
+$('#chatToggle').onclick = () => chatOpen($('#chat').hidden);
+
+/* ================= navigazione ================= */
+const ORDER = ['overview', 'nodes', 'namespaces', 'events', 'monitor', 'integr', 'pods', 'deployments', 'statefulsets', 'daemonsets', 'jobs', 'cronjobs', 'services', 'ingresses', 'pf', 'configmaps', 'secrets', 'persistentvolumeclaims', 'persistentvolumes', 'helm', 'catalog', 'yaml', 'term', 'settings'];
+function buildNav() {
+  let html = '', g = '';
+  for (const id of ORDER) { const v = V[id]; if (v.group !== g) { g = v.group; html += `<h4>${esc(g)}</h4>`; } html += `<button data-v="${id}">${esc(v.label)}</button>`; }
+  $('#nav').innerHTML = html;
+  $('#nav').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) go(b.dataset.v); };
+}
+function go(id) {
+  if (!V[id]) id = 'overview';
+  st.view = id; save('view', id);
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === id));
+  const v = V[id];
+  $('#view').hidden = id === 'term'; $('#termHost').hidden = id !== 'term';
+  if (id !== 'term') $('#view').innerHTML = `<div class="vh"><h2>${esc(v.label)}</h2><span class="count">caricamento…</span></div>`;
+  v.load(false);
+}
+function reload() { if (V[st.view]) V[st.view].load(false); }
+$('#q').oninput = e => { st.filter = e.target.value.trim().toLowerCase(); const v = V[st.view]; if (v.items || v.results) v.render(); };
+$('#refresh').onclick = () => loadNamespaces();
+$('#conToggle').onclick = () => { con.hidden = !con.hidden; $('#conToggle').classList.remove('warn'); save('con', con.hidden ? '0' : '1'); if (!con.hidden) con.scrollTop = con.scrollHeight; };
+setInterval(() => { const v = V[st.view]; if (st.started && v && v.auto && !document.hidden && $('#dlg').hidden) v.load('auto'); }, 10000);
+
+/* ================= contesti ================= */
+async function loadContexts(select) {
+  const r = await sh(['kubectl', 'config', 'get-contexts', '-o', 'name']);
+  const names = r.code === 0 ? r.stdout.split('\n').map(s => s.trim()).filter(Boolean) : [];
+  let cur = select;
+  if (!cur) { const s = load('ctx'); if (s && names.includes(s)) cur = s; }
+  if (!cur) { const c = await sh(['kubectl', 'config', 'current-context'], { quiet: 'auto' }); cur = c.code === 0 ? c.stdout.trim() : ''; }
+  $('#ctx').innerHTML = names.length ? names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('') : '<option value="">nessun contesto</option>';
+  if (names.includes(cur)) $('#ctx').value = cur;
+  st.ctx = $('#ctx').value; save('ctx', st.ctx);
+  await loadNamespaces();
+}
+async function loadNamespaces(keepView) {
+  const r = await kc(['get', 'namespaces', '-o', 'json', '--request-timeout=8s'], { quiet: 'auto' });
+  const names = (json(r, {}).items || []).map(i => i.metadata.name).sort();
+  $('#ns').innerHTML = '<option value="*">tutti</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (st.ns !== '*' && !names.includes(st.ns)) st.ns = '*';
+  $('#ns').value = st.ns;
+  setStatus(r.code === 0 ? 'connesso' : 'non raggiungibile', r.code === 0);
+  if (r.code !== 0) log((r.stderr || 'Cluster non raggiungibile').trim(), 'err');
+  if (!keepView) go(st.view);
+}
+$('#ctx').onchange = e => { st.ctx = e.target.value; save('ctx', st.ctx); $('#chatCtx').textContent = st.ctx; loadNamespaces(); };
+$('#ns').onchange = e => { st.ns = e.target.value; save('ns', st.ns); go(st.view); };
+
+/* ================= avvio ================= */
+function drawIcon() {
+  const c = el('canvas', { width: 256, height: 256 }), x = c.getContext('2d');
+  x.fillStyle = '#e9eaec'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = '#111214'; x.beginPath(); x.arc(128, 128, 100, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#ff4f00'; x.lineWidth = 14; x.lineCap = 'round';
+  x.beginPath(); x.arc(128, 128, 62, 0, Math.PI * 2); x.stroke();
+  for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 7; x.beginPath(); x.moveTo(128 + Math.cos(a) * 20, 128 + Math.sin(a) * 20); x.lineTo(128 + Math.cos(a) * 82, 128 + Math.sin(a) * 82); x.stroke(); }
+  x.fillStyle = '#ff4f00'; x.beginPath(); x.arc(128, 128, 16, 0, Math.PI * 2); x.fill();
+  return c.toDataURL('image/png');
+}
+function gate(title, text, btn, fn) {
+  $('#app').hidden = true; $('header').hidden = true; con.hidden = true; $('#gate').hidden = false;
+  $('#gateTitle').textContent = title; $('#gateText').textContent = text;
+  const b = $('#gateBtn'); b.hidden = !btn; if (btn) { b.textContent = btn; b.onclick = fn; }
+}
+async function start() {
+  $('#gate').hidden = true; $('header').hidden = false; $('#app').hidden = false; con.hidden = load('con') !== '1'; st.started = true;
+  buildNav();
+  setStatus('connessione…', true);
+  const v = await sh(['kubectl', 'version', '--client', '-o', 'json'], { quiet: 'auto' });
+  if (v.code !== 0) { log('kubectl non trovato. Installalo (brew install kubectl) e premi Aggiorna.', 'err'); con.hidden = false; }
+  await loadContexts();
+  S = await claude.use('sample').catch(() => null);
+  if (S) { $('#chatToggle').hidden = false; if (load('chat') === '1') chatOpen(true); }
+}
+(async () => {
+  D = window.claude ? await claude.use('desktop').catch(() => null) : null;
+  if (!D?.childProcess) {
+    const s = D ? await D.install.state().catch(() => 'unavailable') : 'unavailable';
+    if (s === 'available') gate('KubeDesk', 'Installa l\'app per gestire i tuoi cluster Kubernetes dal Mac: serve per eseguire kubectl, helm e kind sul computer.', 'Installa come app', () => D.install.request().catch(e => log(e.message, 'err')));
+    else gate('KubeDesk', s === 'installed' ? 'L\'app è già installata: aprila da Spotlight o dal Launchpad.' : 'Questa pagina funziona solo come app desktop, installabile dall\'app Claude per desktop.');
+    return;
+  }
+  D.app.dock.setIcon(drawIcon()).catch(() => {});
+  D.window.setOptions({ width: 1280, height: 820, minWidth: 820, minHeight: 560 }).catch(() => {});
+  const perm = await D.permissions.state('full-access').catch(() => 'unavailable');
+  if (perm === 'granted') return start();
+  const ask = async () => {
+    const m = await D.permissions.request(['full-access']).catch(e => ({ 'full-access': 'error: ' + e.message }));
+    if (m['full-access'] === 'granted') start();
+    else if (m['full-access'] === 'denied') gate('Accesso negato', 'Senza accesso completo l\'app non può eseguire kubectl, helm e kind.', 'Gestisci permessi', () => D.permissions.manage().then(ask).catch(() => {}));
+    else gate('Accesso non disponibile', 'Il permesso di accesso completo non è disponibile in questa finestra (' + m['full-access'] + '). Riprova tra poco.', 'Riprova', ask);
+  };
+  gate('Consenti l\'accesso', 'KubeDesk esegue kubectl, helm e kind sul tuo Mac per leggere e gestire i cluster. Serve il permesso di accesso completo.', 'Consenti accesso', ask);
+})();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "name": "kubedesk",
+  "productName": "KubeDesk",
+  "version": "1.0.0",
+  "description": "Console desktop per cluster Kubernetes: risorse, Helm, terminale, port-forward, monitoraggio e chat con Claude",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "postinstall": "node scripts/copy-vendor.js && electron-builder install-app-deps",
+    "start": "electron .",
+    "dist": "electron-builder --mac dmg"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0-beta1",
+    "xterm": "5.3.0",
+    "xterm-addon-fit": "0.8.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.kubedesk.app",
+    "productName": "KubeDesk",
+    "files": ["main.js", "preload.js", "app/**/*", "package.json"],
+    "asarUnpack": ["node_modules/node-pty/**"],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": "dmg",
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "dmg": { "title": "KubeDesk" }
+  }
+}

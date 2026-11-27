@@ -1,0 +1,49 @@
+# Compila il .dmg per Mac Apple Silicon e Intel e lo pubblica in una Release di GitHub.
+# Parte quando fai push di un tag che inizia con "v" (es. v1.0.1).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-15, macos-15-intel]   # macos-15 = Apple Silicon, macos-15-intel = Intel
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npx electron-builder --mac dmg --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.os }}
+          path: dist/*.dmg
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dmg
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dmg/*.dmg
+          generate_release_notes: true
+          body: |
+            Scarica il file `-arm64.dmg` per i Mac con chip Apple, l'altro per i Mac Intel.
+            L'app non è firmata: al primo avvio tasto destro → Apri.
+            Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
