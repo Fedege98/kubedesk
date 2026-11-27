@@ -21,6 +21,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # node-gyp (usato per compilare il terminale) ha bisogno di distutils, rimosso da Python 3.12
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: npm install
       - run: npx electron-builder --mac dmg --publish never
         env:
