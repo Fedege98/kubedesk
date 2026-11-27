@@ -4,7 +4,7 @@
   "version": "1.1.0",
   "description": "Console desktop per cluster Kubernetes: risorse, Helm, terminale, port-forward, monitoraggio e chat con Claude",
   "main": "main.js",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "postinstall": "node scripts/copy-vendor.js && electron-builder install-app-deps",
     "start": "electron .",

@@ -173,3 +173,15 @@ Il workflow usa Python 3.11: `node-gyp`, che compila il terminale (`node-pty`), 
   ```
 - **Errori di compilazione (make, clang)**: installa gli Xcode Command Line Tools con `xcode-select --install`.
 - Se l'errore persiste, prova la versione più recente: `npm install node-pty@latest`.
+
+## Licenza
+
+KubeDesk è distribuito con la [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Gratis** per uso personale, studio, ricerca, progetti hobbistici e per organizzazioni no-profit,
+  scuole, università ed enti pubblici.
+- **Uso commerciale** (anche solo l'uso all'interno di un'azienda, la vendita o l'inclusione in un prodotto
+  o servizio a pagamento): serve una licenza commerciale separata. Contattami tramite
+  [GitHub](https://github.com/Fedege98).
+
+Le versioni fino alla 1.0.2 erano state pubblicate con licenza MIT e restano utilizzabili con quei termini.
