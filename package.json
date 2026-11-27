@@ -1,7 +1,7 @@
 {
   "name": "kubedesk",
   "productName": "KubeDesk",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Console desktop per cluster Kubernetes: risorse, Helm, terminale, port-forward, monitoraggio e chat con Claude",
   "main": "main.js",
   "license": "MIT",
