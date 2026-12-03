@@ -28,15 +28,21 @@ button.sm{min-height:28px;padding:0 9px;font-size:13px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 select,input[type=text],input[type=number],input[type=search]{min-height:34px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);font-size:14px}
 textarea{width:100%;padding:12px;border:1px solid var(--rule);border-radius:10px;background:var(--panel);font:13px/1.5 "Geist Mono",ui-monospace,Menlo,monospace;resize:vertical}
-header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule)}
+header{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--rule)}
 .brand{font-weight:600;font-size:18px;display:flex;align-items:center;gap:8px;margin-right:6px}
 .brand i{width:10px;height:10px;border-radius:50%;background:var(--acc)}
 .field{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
-.field select{min-width:150px;color:var(--ink)}
-#q{width:200px}
+.field select{min-width:120px;max-width:220px;color:var(--ink)}
+#q{width:160px;flex:0 1 160px;min-width:90px}
+@media(max-width:1440px){header .lbl{display:none}}
+header button{padding:0 11px}
 .chip{font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--rule);color:var(--mute)}
 .chip.on{color:var(--ink)}.chip.off{color:var(--acc);border-color:var(--acc)}
 .grow{flex:1}
+pre.diff{margin:0;max-height:300px;overflow:auto;background:#0c0d0f;color:#c9cbd0;padding:8px 10px;border-radius:8px;font-size:12px;white-space:pre-wrap}pre.diff .add{color:#7ee2a8}pre.diff .del{color:#ff8a5c}pre.diff .hunk{color:#8ab4ff}
+.upd{display:flex;gap:12px;align-items:center;justify-content:center;padding:6px 16px;background:var(--acc);color:#fff;font-size:14px}.upd a{color:#fff;font-weight:600}.upd button{background:transparent;color:#fff;border-color:rgb(255 255 255/.6)}
+body.prod header{background:color-mix(in srgb,var(--acc) 10%,var(--bg));box-shadow:inset 0 3px 0 var(--acc)}
+#roToggle[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #app{flex:1;display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0}
 aside{background:var(--side);border-right:1px solid var(--rule);overflow:auto;padding:10px 8px 20px}
 aside h4{margin:14px 10px 4px;font-size:12px;font-weight:500;color:var(--mute)}
@@ -98,7 +104,7 @@ td{padding:7px 10px;border-bottom:1px solid var(--rule);font-size:13.5px;vertica
 tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:color-mix(in srgb,var(--ink) 4%,transparent)}
 td.n,th.n{text-align:right;white-space:nowrap}
-td.m{font-size:13px;overflow-wrap:anywhere}
+td.m{font-size:13px;overflow-wrap:break-word}
 td.w{max-width:420px;overflow-wrap:anywhere}
 td.act{text-align:right;white-space:nowrap}td.act button{margin-left:4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--ok);vertical-align:1px}
@@ -162,13 +168,15 @@ pre.logs,.term{flex:1;min-height:300px;margin:0;background:#0c0d0f;color:#d6d8dc
 <body>
 <header hidden>
   <div class="brand"><i></i>KubeDesk</div>
-  <label class="field">Contesto <select id="ctx"><option value="">—</option></select></label>
-  <label class="field">Namespace <select id="ns"><option value="*">tutti</option></select></label>
+  <label class="field" title="Contesto (cluster)"><span class="lbl">Contesto</span> <select id="ctx" aria-label="Contesto"><option value="">—</option></select></label>
+  <label class="field" title="Namespace"><span class="lbl">Namespace</span> <select id="ns" aria-label="Namespace"><option value="*">tutti</option></select></label>
   <input type="search" id="q" placeholder="Filtra per nome…" aria-label="Filtra">
   <span class="chip" id="status">non connesso</span>
+  <span class="chip off" id="prodTag" hidden>Produzione</span>
+  <button id="roToggle" class="sm" aria-pressed="false" title="Blocca i comandi che modificano il cluster in questo contesto">Modifiche attive</button>
   <span class="grow"></span>
   <button id="conToggle">Console</button>
-  <button id="chatToggle" hidden>Chiedi a Claude</button>
+  <button id="chatToggle" hidden>Claude</button>
   <button id="refresh">Aggiorna</button>
 </header>
 
@@ -190,7 +198,7 @@ pre.logs,.term{flex:1;min-height:300px;margin:0;background:#0c0d0f;color:#d6d8dc
     </section>
   </div>
   <section id="chat" hidden>
-    <div class="ch"><b><i></i>Claude</b><span class="hint" id="chatCtx"></span><span class="grow"></span><button class="sm" id="chatKey" hidden>Chiave API</button><button class="sm" id="chatNew">Nuova chat</button><button class="sm" id="chatClose" aria-label="Chiudi chat">✕</button></div>
+    <div class="ch"><b><i></i>Claude</b><span class="hint" id="chatCtx"></span><span class="grow"></span><button class="sm" id="chatKey" hidden>Modello AI</button><button class="sm" id="chatNew">Nuova chat</button><button class="sm" id="chatClose" aria-label="Chiudi chat">✕</button></div>
     <div id="chatLog"></div>
     <form id="chatForm">
       <textarea id="chatIn" placeholder="Chiedi qualcosa sul cluster…" aria-label="Messaggio per Claude"></textarea>
@@ -235,16 +243,79 @@ const kA = a => ['kubectl', ...(st.ctx ? ['--context', st.ctx] : []), ...a];
 const hA = a => ['helm', ...(st.ctx ? ['--kube-context', st.ctx] : []), ...a];
 // quiet: false = mostra comando e output, true = solo errori, 'auto' = niente
 async function sh(args, { input, quiet = true, timeout = 900000 } = {}) {
+  const mut = isMutating(args);
+  if (mut && isReadOnly()) {
+    const msg = `Bloccato: il contesto ${st.ctx} è in sola lettura (${args.join(' ')})`;
+    log(msg, 'err'); return { code: -1, stdout: '', stderr: msg };
+  }
+  if (mut && isProd() && !(await prodGate(args))) { log('Annullato: ' + args.join(' '), 'err'); return { code: -1, stdout: '', stderr: 'Annullato dall\'utente' }; }
   if (quiet === false) log('$ ' + args.join(' '), 'cmd');
   try {
     const r = await D.childProcess.exec(pre() + line(args), { input, timeout });
     if (r.code !== 0 && quiet !== 'auto') log((r.stderr || r.stdout || 'exit ' + r.code).trim(), 'err');
     else if (quiet === false && r.stdout.trim()) log(r.stdout.trim(), 'ok');
+    if (mut) audit(args, r.code, input);
     return r;
-  } catch (e) { if (quiet !== 'auto') log(e.message, 'err'); return { code: -1, stdout: '', stderr: e.message }; }
+  } catch (e) { if (quiet !== 'auto') log(e.message, 'err'); if (mut) audit(args, -1, input); return { code: -1, stdout: '', stderr: e.message }; }
 }
 const kc = (a, o) => sh(kA(a), o);
 const helm = (a, o) => sh(hA(a), o);
+
+/* ---------- sicurezza: sola lettura, produzione, registro azioni ---------- */
+const K_MUT = new Set(['apply', 'delete', 'scale', 'patch', 'create', 'edit', 'replace', 'cordon', 'uncordon', 'drain', 'label', 'annotate', 'set', 'taint', 'expose', 'run', 'autoscale', 'cp']);
+const H_MUT = new Set(['install', 'upgrade', 'uninstall', 'rollback']);
+function verbOf(args) {
+  const a = args.slice(1);
+  for (let i = 0; i < a.length; i++) {
+    if (['--context', '--kube-context', '-n', '--namespace', '--kubeconfig'].includes(a[i])) { i++; continue; }
+    if (a[i].startsWith('-')) continue;
+    return [a[i], a[i + 1]];
+  }
+  return [];
+}
+function isMutating(args) {
+  const [v, n] = verbOf(args);
+  if (args[0] === 'kubectl') return v === 'rollout' ? ['restart', 'undo', 'pause', 'resume'].includes(n) : K_MUT.has(v);
+  if (args[0] === 'helm') return H_MUT.has(v);
+  return false;
+}
+const prodPattern = () => load('prodPattern') || 'prod|prd|production|live';
+function isProd(ctx = st.ctx) {
+  if (!ctx) return false;
+  const manual = load('prod_' + ctx); if (manual === '1') return true; if (manual === '0') return false;
+  try { return new RegExp(prodPattern(), 'i').test(ctx); } catch { return false; }
+}
+const isReadOnly = (ctx = st.ctx) => !!ctx && load('ro_' + ctx) === '1';
+let prodPass = 0;
+function prodGate(args) {
+  if (Date.now() - prodPass < 15000) { prodPass = 0; return Promise.resolve(true); }
+  return new Promise(res => {
+    const inp = el('input', { type: 'text', placeholder: st.ctx, autocomplete: 'off', spellcheck: false });
+    const box = el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
+      el('p', { style: 'margin:0', textContent: `Stai per modificare il contesto di produzione ${st.ctx}:` }),
+      el('pre', { textContent: args.join(' '), style: 'margin:0;white-space:pre-wrap' }),
+      el('p', { className: 'hint', textContent: 'Per confermare scrivi il nome del contesto.' }), inp]);
+    openModal('Produzione', box, [{ label: 'Annulla', fn: () => res(false) }, { label: 'Esegui', cls: 'warn', keep: true, fn: () => {
+      if (inp.value.trim() !== st.ctx) { inp.style.borderColor = 'var(--acc)'; inp.focus(); return; }
+      mClose = null; closeModal(); res(true);
+    } }], { onClose: () => res(false) });
+    inp.focus();
+    inp.onkeydown = e => { if (e.key === 'Enter') $('#dBtns').lastChild.click(); };
+  });
+}
+const AUDIT = '~/.kubedesk/audit.log';
+async function audit(args, code, input) {
+  try {
+    await D.fs.mkdir('~/.kubedesk', { recursive: true });
+    await D.fs.appendFile(AUDIT, JSON.stringify({ t: new Date().toISOString(), ctx: st.ctx, cmd: args.filter(a => a !== '--context' && a !== '--kube-context' && a !== st.ctx).join(' '), code, stdin: input ? String(input).slice(0, 2000) : undefined }) + '\n', 'utf8');
+  } catch {}
+}
+function applySafetyUi() {
+  const prod = isProd(), ro = isReadOnly();
+  document.body.classList.toggle('prod', prod);
+  $('#prodTag').hidden = !prod;
+  const b = $('#roToggle'); b.textContent = ro ? 'Sola lettura' : 'Modifiche attive'; b.setAttribute('aria-pressed', ro); b.classList.toggle('pri', ro);
+}
 function stream(args, onData, onExit) {
   const p = D.childProcess.spawn(pre() + 'exec ' + line(args), [], { shell: true });
   p.stdout.on('data', onData); p.stderr.on('data', onData);
@@ -289,6 +360,31 @@ function table(head, rows, empty) {
   return `<table class="stack"><thead><tr>${head.map(h => `<th class="${h.n ? 'n' : ''}">${esc(h.l)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${head.length}" class="empty">${esc(empty)}</td></tr>`}</tbody></table>`;
 }
 const match = (...xs) => !st.filter || xs.some(x => String(x || '').toLowerCase().includes(st.filter));
+// Oscura segreti, token e chiavi prima di mandare testo a un modello
+const redactOn = () => load('redact') !== '0';
+function redact(t) {
+  if (!redactOn() || t == null) return t;
+  return String(t)
+    .replace(/-----BEGIN ([A-Z0-9 ]+)-----[\s\S]*?-----END \1-----/g, '[$1 oscurato]')
+    .replace(/\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/g, '[token oscurato]')
+    .replace(/\b(AKIA|ASIA)[0-9A-Z]{16}\b/g, '[chiave AWS oscurata]')
+    .replace(/\b(sk-ant-[\w-]{10,}|ghp_[\w]{20,}|github_pat_[\w]{20,}|xox[abp]-[\w-]{10,})/g, '[token oscurato]')
+    .replace(/(https?:\/\/)[^\s:@\/]+:[^\s@\/]+@/g, '$1[credenziali oscurate]@')
+    .replace(/(name["']?\s*:\s*["']?[\w.-]*(?:pass|secret|token|key|pwd|credential)[\w.-]*["']?\s*,?\s*(?:\n\s*)?-?\s*["']?value["']?\s*:\s*)(["']?)(?!\[)[^\s"'},]+\2/gi, '$1$2[oscurato]$2')
+    .replace(/((?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|bearer)["']?\s*[:=]\s*)(["']?)(?!\[)[^\s"',}]{3,}\2/gi, '$1$2[oscurato]$2');
+}
+function explainEvent(e) {
+  askAbout(`Spiega questo evento Kubernetes e dimmi se devo fare qualcosa:
+Tipo: ${e.type} · Motivo: ${e.reason} · Oggetto: ${e.involvedObject?.kind}/${e.involvedObject?.name} nel namespace ${e.metadata?.namespace} · Volte: ${e.count || 1}
+Messaggio: ${e.message}
+Se serve, usa gli strumenti per controllare l'oggetto coinvolto.`);
+}
+function diagnose(kind, ns, name) {
+  askAbout(`Diagnostica ${kind} ${ns}/${name}. Usa gli strumenti per leggere describe, eventi del namespace, log (anche --previous se ci sono restart) e la risorsa che lo gestisce (Deployment/StatefulSet/Job). Rispondi con:
+1. Causa probabile, con le prove (righe di log o eventi).
+2. Correzione: se serve una modifica al cluster proponila con suggest_command, preferendo ["kubectl","apply","-f","-"] con lo YAML completo corretto in stdin (così vedo le differenze prima di applicare) oppure kubectl patch / set.
+3. Come verificare che sia risolto.`);
+}
 
 /* ================= finestre di dialogo ================= */
 function openModal(title, node, buttons = [], o = {}) {
@@ -309,7 +405,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dlg')
 function showText(title, text) { openModal(title, el('pre', { textContent: text || '(vuoto)' }), [{ label: 'Chiudi' }], { wide: true }); }
 function confirmBox(msg, label = 'Conferma') {
   return new Promise(res => {
-    openModal('Conferma', el('p', { textContent: msg, style: 'margin:0' }), [{ label: 'Annulla', fn: () => res(false) }, { label, cls: 'pri', fn: () => res(true) }], { onClose: () => res(false) });
+    if (!isProd()) {
+      openModal('Conferma', el('p', { textContent: msg, style: 'margin:0' }), [{ label: 'Annulla', fn: () => res(false) }, { label, cls: 'pri', fn: () => res(true) }], { onClose: () => res(false) });
+      return;
+    }
+    // contesto di produzione: conferma scrivendo il nome del contesto
+    const inp = el('input', { type: 'text', placeholder: st.ctx, autocomplete: 'off', spellcheck: false });
+    openModal('Conferma in produzione', el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
+      el('p', { textContent: msg, style: 'margin:0' }), el('p', { className: 'hint', textContent: `Sei nel contesto di produzione ${st.ctx}: scrivi il suo nome per confermare.` }), inp]),
+      [{ label: 'Annulla', fn: () => res(false) }, { label, cls: 'warn', keep: true, fn: () => {
+        if (inp.value.trim() !== st.ctx) { inp.style.borderColor = 'var(--acc)'; inp.focus(); return; }
+        prodPass = Date.now(); mClose = null; closeModal(); res(true);
+      } }], { onClose: () => res(false) });
+    inp.focus();
+    inp.onkeydown = e => { if (e.key === 'Enter') $('#dBtns').lastChild.click(); };
   });
 }
 const frow = (label, input) => el('label', { className: 'frow' }, [el('span', { textContent: label }), input]);
@@ -329,12 +438,32 @@ async function editYaml(d, it) {
   const r = await kc(['get', d.res, name, '-o', 'yaml', ...(ns ? ['-n', ns] : [])]);
   if (r.code !== 0) return;
   const ta = el('textarea', { value: r.stdout, spellcheck: false });
-  const btns = [{ label: 'Annulla' }, { label: 'Applica modifiche', cls: 'pri', fn: async () => { await kc(['apply', '-f', '-'], { input: ta.value, quiet: false }); reload(); } }];
+  const diffBox = el('pre', { className: 'diff', hidden: true });
+  const btns = [{ label: 'Annulla' }, { label: 'Mostra differenze', keep: true, fn: () => showDiff(ta.value, diffBox) },
+    { label: 'Applica modifiche', cls: 'pri', fn: async () => { await kc(['apply', '-f', '-'], { input: ta.value, quiet: false }); reload(); } }];
+  if (S && d.res !== 'secrets') btns.splice(1, 0, { label: 'Chiedi a Claude', fn: () => askAbout(`Spiega questo ${d.k} ${ns ? ns + '/' : ''}${name}: cosa fa, eventuali problemi o configurazioni rischiose, cosa miglioreresti.\n\n\`\`\`yaml\n${ta.value.slice(0, 12000)}\n\`\`\``) });
   if (d.res === 'secrets') btns.unshift({ label: 'Mostra valori decodificati', keep: true, fn: () => {
     const data = it.data || {};
     showText('Valori di ' + name, Object.keys(data).map(k => k + ':\n' + b64text(data[k])).join('\n\n') || '(nessun dato)');
   } });
-  openModal('YAML ' + (ns ? ns + '/' : '') + name, ta, btns, { wide: true });
+  openModal('YAML ' + (ns ? ns + '/' : '') + name, el('div', { style: 'display:flex;flex-direction:column;gap:10px;flex:1;min-height:0' }, [ta, diffBox]), btns, { wide: true });
+}
+// kubectl diff: mostra cosa cambierebbe nel cluster applicando il manifest
+async function kdiff(yaml) {
+  const r = await kc(['diff', '-f', '-'], { input: yaml, quiet: 'auto', timeout: 60000 });
+  if (r.code === 0) return { same: true, text: '' };
+  if (r.code === 1) return { same: false, text: r.stdout };
+  return { error: (r.stderr || r.stdout || 'errore').trim() };
+}
+function paintDiff(node, text) {
+  node.replaceChildren(...String(text).split('\n').filter(l => !/^diff -u|^(---|\+\+\+) \//.test(l)).map(l => el('span', { className: l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : l.startsWith('@@') ? 'hunk' : '', textContent: l + '\n' })));
+}
+async function showDiff(yaml, box) {
+  box.hidden = false; box.textContent = 'Calcolo delle differenze…';
+  const r = await kdiff(yaml);
+  if (r.error) box.textContent = 'Impossibile calcolare le differenze: ' + r.error;
+  else if (r.same) box.textContent = 'Nessuna differenza rispetto al cluster.';
+  else paintDiff(box, r.text);
 }
 async function describe(d, it) {
   const ns = it.metadata.namespace;
@@ -386,6 +515,7 @@ function loadXterm() {
   })();
 }
 function openShell(it) {
+  if (isReadOnly()) { log('Sola lettura: la shell nei pod è disattivata in questo contesto.', 'err'); return; }
   containerPick(it, 'Scegli il container', async c => {
     const ns = it.metadata.namespace, name = it.metadata.name;
     const box = el('div', { className: 'term' });
@@ -426,17 +556,53 @@ function pfDialog(kind, it) {
   if (ports.length) kids.unshift(el('p', { className: 'hint', textContent: 'Porte dichiarate: ' + ports.join(', ') }));
   openModal(`Port-forward ${ns}/${name}`, el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, kids), [{ label: 'Annulla' }, { label: 'Avvia', cls: 'pri', fn: () => startForward(kind, ns, name, +local.value, +remote.value) }]);
 }
-function startForward(kind, ns, name, lp, rp, stay) {
-  if (!lp || !rp) return;
-  const f = { id: ++fwdSeq, target: kind + '/' + name, ns, lp, rp, status: 'avvio', out: '' };
-  f.p = stream(kA(['port-forward', '-n', ns, kind + '/' + name, lp + ':' + rp]), d => {
+// Port-forward salvati per contesto: ripartono all'avvio e si riconnettono da soli se cadono
+const pfKey = ctx => 'pf_' + ctx;
+const pfSaved = ctx => { try { return JSON.parse(load(pfKey(ctx)) || '[]'); } catch { return []; } };
+const pfSame = (a, b) => a.kind === b.kind && a.ns === b.ns && a.name === b.name && +a.lp === +b.lp && +a.rp === +b.rp;
+function pfRemember(f, on) {
+  const list = pfSaved(f.ctx).filter(x => !pfSame(x, f));
+  if (on) list.push({ kind: f.kind, ns: f.ns, name: f.name, lp: f.lp, rp: f.rp });
+  save(pfKey(f.ctx), JSON.stringify(list));
+}
+function spawnForward(f) {
+  f.status = f.retries ? 'riconnessione' : 'avvio'; f.stopped = false;
+  f.p = stream(['kubectl', ...(f.ctx ? ['--context', f.ctx] : []), 'port-forward', '-n', f.ns, f.kind + '/' + f.name, f.lp + ':' + f.rp], d => {
     f.out = (f.out + d).slice(-3000);
-    if (/Forwarding from/.test(d) && f.status === 'avvio') { f.status = 'attivo'; log(`Port-forward attivo: localhost:${lp} → ${ns}/${kind}/${name}:${rp}`, 'ok'); }
+    if (/Forwarding from/.test(d) && f.status !== 'attivo') { f.status = 'attivo'; f.retries = 0; log(`Port-forward attivo: localhost:${f.lp} → ${f.ns}/${f.kind}/${f.name}:${f.rp}`, 'ok'); }
     if (/error|unable/i.test(d)) log(d.trim(), 'err');
     if (st.view === 'pf') V.pf.render();
     if (st.view === 'integr' && f.status === 'attivo' && /Forwarding from/.test(d) && $('#dlg').hidden) V.integr.render();
-  }, code => { f.status = 'terminato'; f.code = code; if (st.view === 'pf') V.pf.render(); });
+  }, code => {
+    f.code = code;
+    if (!f.stopped && f.keep && (f.retries || 0) < 20) {
+      f.retries = (f.retries || 0) + 1; f.status = 'riconnessione';
+      f.timer = setTimeout(() => { if (!f.stopped) spawnForward(f); }, Math.min(30000, 2000 * f.retries));
+    } else f.status = 'terminato';
+    if (st.view === 'pf') V.pf.render();
+  });
+}
+function startForward(kind, ns, name, lp, rp, stay, keep = true) {
+  if (!lp || !rp) return;
+  const dup = fwds.find(x => x.ctx === st.ctx && pfSame(x, { kind, ns, name, lp, rp }) && x.status !== 'terminato');
+  if (dup) { if (!stay) go('pf'); return dup; }
+  const f = { id: ++fwdSeq, ctx: st.ctx, kind, ns, name, target: kind + '/' + name, lp, rp, status: 'avvio', out: '', keep, retries: 0 };
+  if (keep) pfRemember(f, true);
+  spawnForward(f);
   fwds.unshift(f); if (!stay) go('pf');
+  return f;
+}
+function stopForward(f, forget) {
+  f.stopped = true; clearTimeout(f.timer);
+  if (f.p) f.p.kill().catch(() => {});
+  f.status = 'terminato';
+  if (forget) pfRemember(f, false);
+}
+function restoreForwards() {
+  if (load('pfAuto') === '0') return;
+  const list = pfSaved(st.ctx); let n = 0;
+  for (const x of list) if (!fwds.some(f => f.ctx === st.ctx && pfSame(f, x) && f.status !== 'terminato')) { startForward(x.kind, x.ns, x.name, x.lp, x.rp, true); n++; }
+  if (n) log(`Riavviati ${n} port-forward salvati per ${st.ctx}.`, 'ok');
 }
 
 /* ================= risorse ================= */
@@ -446,12 +612,14 @@ const R = {
   pods: { label: 'Pod', group: 'Workload', k: 'pod', cols: [
     ['Ready', i => { const p = podState(i); return p.ready + '/' + p.total; }, 'n'], ['Stato', i => { const p = podState(i); return dot(p.t, p.c); }],
     ['Restart', i => podState(i).restarts, 'n'], ['Nodo', i => i.spec.nodeName || ''], ['Età', i => age(M(i).creationTimestamp), 'n']],
-    acts: (d, i) => [{ l: 'Log', fn: () => openLogs(i) }, { l: 'Shell', fn: () => openShell(i) }, { l: 'Port-forward…', fn: () => pfDialog('pod', i) }, '-'], dbl: i => openLogs(i) },
+    acts: (d, i) => [{ l: 'Log', fn: () => openLogs(i) }, { l: 'Shell', fn: () => openShell(i) }, { l: 'Port-forward…', fn: () => pfDialog('pod', i) }, S && { l: 'Diagnostica con Claude', fn: () => diagnose('pod', M(i).namespace, M(i).name) }, '-'], dbl: i => openLogs(i),
+    quick: (it, i) => S && podState(it).c === 'bad' ? `<button class="sm warn" data-q="diag" data-i="${i}">Diagnostica</button>` : '', quickFn: (q, it) => diagnose('pod', M(it).namespace, M(it).name) },
   deployments: { label: 'Deployment', group: 'Workload', k: 'deployment', cols: [
     ['Ready', i => { const r = i.status.readyReplicas || 0, w = i.spec.replicas ?? 0; return dot(r + '/' + w, r === w ? '' : 'bad'); }, 'n'],
     ['Aggiornati', i => i.status.updatedReplicas || 0, 'n'], ['Disponibili', i => i.status.availableReplicas || 0, 'n'],
     ['Immagine', i => (i.spec.template.spec.containers || []).map(c => c.image).join(', '), 'w m'], ['Età', i => age(M(i).creationTimestamp), 'n']],
-    acts: (d, i) => [{ l: 'Scala…', fn: () => scaleDialog(d, i) }, { l: 'Restart', fn: () => restart(d, i) }, '-'] },
+    acts: (d, i) => [{ l: 'Scala…', fn: () => scaleDialog(d, i) }, { l: 'Restart', fn: () => restart(d, i) }, S && { l: 'Diagnostica con Claude', fn: () => diagnose('deployment', M(i).namespace, M(i).name) }, '-'],
+    quick: (it, i) => S && (it.status.readyReplicas || 0) !== (it.spec.replicas ?? 0) ? `<button class="sm warn" data-q="diag" data-i="${i}">Diagnostica</button>` : '', quickFn: (q, it) => diagnose('deployment', M(it).namespace, M(it).name) },
   statefulsets: { label: 'StatefulSet', group: 'Workload', k: 'statefulset', cols: [
     ['Ready', i => { const r = i.status.readyReplicas || 0, w = i.spec.replicas ?? 0; return dot(r + '/' + w, r === w ? '' : 'bad'); }, 'n'],
     ['Immagine', i => (i.spec.template.spec.containers || []).map(c => c.image).join(', '), 'w m'], ['Età', i => age(M(i).creationTimestamp), 'n']],
@@ -497,7 +665,8 @@ const R = {
   events: { label: 'Eventi', group: 'Cluster', k: 'evento', noName: true, readonly: true,
     sort: (a, b) => Date.parse(evTime(b) || 0) - Date.parse(evTime(a) || 0), limit: 400,
     cols: [['Tipo', i => dot(i.type, i.type === 'Warning' ? 'bad' : '')], ['Oggetto', i => (i.involvedObject.kind || '') + '/' + (i.involvedObject.name || ''), 'm'],
-      ['Motivo', i => i.reason || ''], ['Messaggio', i => i.message || '', 'w'], ['Quando', i => age(evTime(i)), 'n']] },
+      ['Motivo', i => i.reason || ''], ['Messaggio', i => i.message || '', 'w'], ['Quando', i => age(evTime(i)), 'n']],
+    rowBtn: (it, i) => S ? `<button class="sm" data-i="${i}">Spiega</button>` : '', rowFn: it => explainEvent(it) },
 };
 async function scaleDialog(d, it) {
   const inp = el('input', { type: 'number', min: 0, max: 500, value: it.spec.replicas ?? 1 });
@@ -522,38 +691,144 @@ function newNamespace() {
 }
 
 const V = {};
-for (const [res, d] of Object.entries(R)) {
+const PAGE = 300;
+// Vista generica di una risorsa: elenco iniziale con "get -o json", poi aggiornamenti in tempo reale con "get --watch"
+function resView(res, d) {
   d.res = res;
-  V[res] = { label: d.label, group: d.group, auto: true, items: [], err: '',
+  return { label: d.label, group: d.group, auto: true, items: [], err: '', shown: PAGE, d,
     async load(mode) {
       const r = await kc(['get', res, '-o', 'json', '--request-timeout=10s', ...(d.cluster ? [] : nsArgs())], { quiet: mode === 'auto' ? 'auto' : true });
       let items = json(r, {}).items || [];
       if (d.sort) items.sort(d.sort); if (d.limit) items = items.slice(0, d.limit);
       this.items = items; this.err = r.code !== 0 ? (r.stderr || 'Errore').trim() : '';
-      if (st.view === res) this.render();
+      if (mode !== 'auto') this.shown = PAGE;
+      if (mode !== 'auto' && r.code === 0 && st.view === this.id) startWatch(this);
+      if (st.view === this.id) this.render();
     },
     render() {
       const showNs = !d.cluster;
-      const head = [...(d.noName ? [] : [{ l: 'Nome' }]), ...(showNs ? [{ l: 'Namespace' }] : []), ...d.cols.map(c => ({ l: c[0], n: (c[2] || '').includes('n') })), ...(d.readonly ? [] : [{ l: '' }])];
-      const rows = [];
+      const head = [...(d.noName ? [] : [{ l: 'Nome' }]), ...(showNs ? [{ l: 'Namespace' }] : []), ...d.cols.map(c => ({ l: c[0], n: (c[2] || '').includes('n') })), ...((d.readonly && !d.rowBtn) ? [] : [{ l: '' }])];
+      const rows = []; let matched = 0;
       this.items.forEach((it, i) => {
         if (!match(M(it).name, M(it).namespace, d.noName && it.message, d.noName && it.involvedObject?.name)) return;
+        if (++matched > this.shown) return;
         let cells = (d.noName ? '' : `<td class="m">${esc(M(it).name)}</td>`) + (showNs ? cell(M(it).namespace) : '');
         for (const c of d.cols) { let v = ''; try { v = c[1](it); } catch {} cells += cell(v, c[2] || ''); }
-        if (!d.readonly) cells += `<td class="act"><button class="sm" data-i="${i}">Azioni ▾</button></td>`;
+        if (d.rowBtn) cells += `<td class="act">${d.rowBtn(it, i)}</td>`;
+        else if (!d.readonly) cells += `<td class="act">${d.quick ? d.quick(it, i) : ''}<button class="sm" data-i="${i}">Azioni ▾</button></td>`;
         rows.push(`<tr data-r="${i}">${cells}</tr>`);
       });
-      const v = $('#view');
-      v.innerHTML = `<div class="vh"><h2>${esc(d.label)}</h2><span class="count">${rows.length}${rows.length !== this.items.length ? ' di ' + this.items.length : ''}</span><span class="grow"></span><span id="vtop"></span></div>${this.err ? `<p class="err">${esc(this.err)}</p>` : ''}${table(head, rows, 'Nessun elemento' + (showNs && st.ns !== '*' ? ' nel namespace ' + st.ns : ''))}`;
+      const v = $('#view'), keep = $('main').scrollTop;
+      const live = W.view === this && !W.dead ? '<span class="chip on" title="Aggiornamenti in tempo reale">live</span>' : '';
+      v.innerHTML = `<div class="vh">${d.back ? '<button class="sm" id="vback">← Risorse custom</button>' : ''}<h2>${esc(d.label)}</h2><span class="count">${matched}${matched !== this.items.length ? ' di ' + this.items.length : ''}</span>${live}<span class="grow"></span><span id="vtop"></span></div>${this.err ? `<p class="err">${esc(this.err)}</p>` : ''}${table(head, rows, 'Nessun elemento' + (showNs && st.ns !== '*' ? ' nel namespace ' + st.ns : ''))}${matched > this.shown ? `<div class="row" style="justify-content:center;margin-top:12px"><span class="hint">Mostrati ${this.shown} di ${matched}</span><button id="more">Mostra altri ${PAGE}</button><button id="moreAll">Mostra tutti</button></div>` : ''}`;
+      $('main').scrollTop = keep;
       if (d.top) $('#vtop').append(d.top());
       v.onclick = e => {
+        if (e.target.id === 'vback') return go('crds');
+        if (e.target.id === 'more') { this.shown += PAGE; return this.render(); }
+        if (e.target.id === 'moreAll') { this.shown = Infinity; return this.render(); }
+        const qb = e.target.closest('button[data-q]'); if (qb) { const it = this.items[qb.dataset.i]; if (it && d.quickFn) d.quickFn(qb.dataset.q, it); return; }
         const b = e.target.closest('button[data-i]'); if (!b) return; const it = this.items[b.dataset.i]; if (!it) return;
+        if (d.rowFn) return d.rowFn(it);
         menu([...(d.acts ? d.acts(d, it) : []), { l: 'Modifica YAML', fn: () => editYaml(d, it) }, { l: 'Describe', fn: () => describe(d, it) },
           S && { l: 'Chiedi a Claude', fn: () => askAbout(`Analizza ${d.k} ${M(it).namespace ? M(it).namespace + '/' : ''}${M(it).name}: stato, eventuali problemi e cosa faresti.`) }, '-', { l: 'Elimina…', fn: () => del(d, it) }]);
       };
       v.ondblclick = e => { const tr = e.target.closest('tr[data-r]'); if (tr && !e.target.closest('button')) { const it = this.items[tr.dataset.r]; if (it) (d.dbl ? d.dbl(it) : d.readonly ? null : describe(d, it)); } };
     } };
 }
+for (const [res, d] of Object.entries(R)) { V[res] = resView(res, d); V[res].id = res; }
+
+/* ---------- aggiornamenti in tempo reale (kubectl get --watch) ---------- */
+const W = { proc: null, view: null, dead: false, timer: null, gen: 0 };
+function stopWatch() {
+  W.gen++; if (W.proc) { W.proc.kill().catch(() => {}); } W.proc = null; W.view = null; clearTimeout(W.timer);
+}
+// Separa gli oggetti JSON che kubectl scrive uno dopo l'altro sullo stream
+function jsonStream(onObj) {
+  let buf = '', depth = 0, inStr = false, escp = false, startAt = -1;
+  return chunk => {
+    for (let i = 0; i < chunk.length; i++) {
+      const ch = chunk[i]; buf += ch;
+      if (inStr) { if (escp) escp = false; else if (ch === '\\') escp = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') { if (depth++ === 0) startAt = buf.length - 1; }
+      else if (ch === '}' && depth > 0 && --depth === 0) { const s = buf.slice(startAt); buf = ''; startAt = -1; try { onObj(JSON.parse(s)); } catch {} }
+    }
+    if (depth === 0 && buf.length > 1e6) buf = '';
+  };
+}
+function startWatch(view) {
+  stopWatch();
+  const d = view.d, gen = W.gen; W.view = view; W.dead = false;
+  const byUid = new Map(view.items.map(i => [i.metadata.uid, i]));
+  const flush = () => {
+    W.timer = null; if (gen !== W.gen) return;
+    let items = [...byUid.values()];
+    if (d.sort) items.sort(d.sort); else items.sort((a, b) => (M(a).namespace || '').localeCompare(M(b).namespace || '') || M(a).name.localeCompare(M(b).name));
+    if (d.limit) items = items.slice(0, d.limit);
+    view.items = items;
+    if (st.view === view.id && $('#dlg').hidden) view.render();
+  };
+  const onEvent = ev => {
+    if (gen !== W.gen || !ev || !ev.object || !ev.object.metadata) return;
+    const o = ev.object, uid = o.metadata.uid;
+    if (ev.type === 'DELETED') byUid.delete(uid); else if (ev.type === 'ADDED' || ev.type === 'MODIFIED') byUid.set(uid, o); else return;
+    if (!W.timer) W.timer = setTimeout(flush, 400);
+  };
+  const parse = jsonStream(onEvent);
+  W.proc = stream(kA(['get', d.res, '--watch-only', '--output-watch-events', '-o', 'json', ...(d.cluster ? [] : nsArgs())]), parse, () => {
+    if (gen !== W.gen) return;
+    W.dead = true; W.proc = null; view.render && st.view === view.id && view.render();
+    // il watch si è interrotto (rete, timeout del server): riparto con un nuovo elenco tra poco
+    W.timer = setTimeout(() => { if (gen === W.gen && st.view === view.id) view.load(false); }, 5000);
+  });
+}
+
+/* ---------- risorse custom (CRD) ---------- */
+function jpath(obj, path) {
+  // sottoinsieme di JSONPath usato da additionalPrinterColumns: .a.b, .a[0].b, .a[*].b, .metadata.labels.x
+  const parts = String(path).replace(/^\{?\$?\.?/, '').replace(/\}$/, '').match(/[^.[\]]+|\[[^\]]*\]/g) || [];
+  let cur = [obj];
+  for (const p of parts) {
+    const next = [];
+    for (const c of cur) {
+      if (c == null) continue;
+      if (p === '[*]') { if (Array.isArray(c)) next.push(...c); }
+      else if (/^\[\d+\]$/.test(p)) next.push(c[+p.slice(1, -1)]);
+      else if (/^\[\?/.test(p)) { if (Array.isArray(c)) { const m = p.match(/@\.(\w+)\s*==\s*['"]([^'"]*)['"]/); next.push(...c.filter(x => m && x && String(x[m[1]]) === m[2])); } }
+      else next.push(c[p.replace(/^\[['"]?|['"]?\]$/g, '')]);
+    }
+    cur = next;
+  }
+  const vals = cur.filter(v => v !== undefined && v !== null);
+  return vals.map(v => typeof v === 'object' ? JSON.stringify(v) : String(v)).join(', ');
+}
+function crdView(crd) {
+  const sp = crd.spec, ver = (sp.versions || []).find(v => v.storage) || (sp.versions || [])[0] || {};
+  const pcols = (ver.additionalPrinterColumns || sp.additionalPrinterColumns || []).filter(c => !c.priority);
+  const cols = pcols.map(c => [c.name, c.type === 'date' ? (i => age(jpath(i, c.jsonPath))) : (i => jpath(i, c.jsonPath)), c.type === 'integer' || c.type === 'number' || c.type === 'date' ? 'n' : (c.type === 'string' ? '' : 'm')]);
+  if (!pcols.some(c => /age/i.test(c.name))) cols.push(['Età', i => age(M(i).creationTimestamp), 'n']);
+  const res = sp.names.plural + '.' + sp.group, id = 'crd:' + res;
+  if (!V[id]) { V[id] = resView(res, { label: sp.names.kind, group: 'Risorse custom', k: sp.names.kind, cluster: sp.scope === 'Cluster', cols, back: true }); V[id].id = id; }
+  return id;
+}
+V.crds = { label: 'Risorse custom', group: 'Cluster', items: [],
+  async load() {
+    const r = await kc(['get', 'crd', '-o', 'json', '--request-timeout=10s']);
+    this.items = (json(r, {}).items || []).sort((a, b) => a.spec.group.localeCompare(b.spec.group) || a.spec.names.kind.localeCompare(b.spec.names.kind));
+    this.err = r.code !== 0 ? (r.stderr || '').trim() : '';
+    if (st.view === 'crds') this.render();
+  },
+  render() {
+    const rows = this.items.map((c, i) => [c, i]).filter(([c]) => match(c.spec.names.kind, c.spec.group, c.spec.names.plural)).map(([c, i]) =>
+      `<tr data-r="${i}"><td class="m"><b>${esc(c.spec.names.kind)}</b></td>${cell(c.spec.group, 'm')}${cell(c.spec.scope === 'Cluster' ? 'cluster' : 'namespace')}${cell((c.spec.versions || []).filter(v => v.served).map(v => v.name).join(', '), 'm')}<td class="act"><button class="sm pri" data-i="${i}">Apri</button></td></tr>`);
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Risorse custom</h2><span class="count">${rows.length} tipi (CRD) installati</span></div>${this.err ? `<p class="err">${esc(this.err)}</p>` : ''}` +
+      table([{ l: 'Tipo' }, { l: 'Gruppo' }, { l: 'Ambito' }, { l: 'Versioni' }, { l: '' }], rows, 'Nessuna CRD nel cluster');
+    const open = i => { const c = this.items[i]; if (c) go(crdView(c)); };
+    v.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) open(b.dataset.i); };
+    v.ondblclick = e => { const tr = e.target.closest('tr[data-r]'); if (tr) open(tr.dataset.r); };
+  } };
 
 /* ================= panoramica ================= */
 V.overview = { label: 'Panoramica', group: 'Cluster', auto: true, first: true,
@@ -581,15 +856,21 @@ V.overview = { label: 'Panoramica', group: 'Cluster', auto: true, first: true,
     const meter = (pct) => isNaN(pct) ? '—' : `<div class="meter"><div class="t"><i class="${pct >= 80 ? 'hi' : ''}" style="width:${Math.min(100, pct)}%"></i></div><span>${pct}%</span></div>`;
     const nodeRows = d.nodes.map(x => { const t = d.top && d.top[x.metadata.name];
       return `<tr><td class="m">${esc(x.metadata.name)}</td>${cell(dot(isNodeReady(x) ? 'Ready' : 'NotReady', isNodeReady(x) ? '' : 'bad'))}${cell(x.status.nodeInfo.kubeletVersion, 'm')}${cell((x.status.capacity || {}).cpu, 'n')}${cell((x.status.capacity || {}).memory, 'n')}<td>${t ? meter(t.cpuP) : '—'}</td><td>${t ? meter(t.memP) : '—'}</td></tr>`; });
-    const badRows = bad.slice(0, 15).map(o => `<tr><td class="m">${esc(o.x.metadata.name)}</td>${cell(o.x.metadata.namespace)}${cell(dot(o.s.t, 'bad'))}${cell(o.s.restarts, 'n')}</tr>`);
-    const evRows = d.ev.map(e => `<tr>${cell(e.metadata.namespace)}${cell((e.involvedObject.kind || '') + '/' + (e.involvedObject.name || ''), 'm')}${cell(e.reason)}${cell(e.message, 'w')}${cell(age(evTime(e)), 'n')}</tr>`);
+    const badRows = bad.slice(0, 15).map((o, i) => `<tr><td class="m">${esc(o.x.metadata.name)}</td>${cell(o.x.metadata.namespace)}${cell(dot(o.s.t, 'bad'))}${cell(o.s.restarts, 'n')}<td class="act">${S ? `<button class="sm warn" data-diag="${i}">Diagnostica</button>` : ''}</td></tr>`);
+    this.bad = bad;
+    const evRows = d.ev.map((e, i) => `<tr>${cell(e.metadata.namespace)}${cell((e.involvedObject.kind || '') + '/' + (e.involvedObject.name || ''), 'm')}${cell(e.reason)}${cell(e.message, 'w')}${cell(age(evTime(e)), 'n')}<td class="act">${S ? `<button class="sm" data-ev="${i}">Spiega</button>` : ''}</td></tr>`);
     v.innerHTML = `<div class="vh"><h2>${esc(st.ctx || 'Cluster')}</h2><span class="count">${bad.length ? bad.length + ' pod con problemi' : 'tutti i pod in salute'}</span></div>
       <div class="cards">${card('Nodi', nReady + '/' + d.nodes.length, 'pronti')}${card('Pod', running + '/' + d.pods.length, bad.length ? `<b>${bad.length} con problemi</b>` : 'in esecuzione')}${card('Deployment', dOk + '/' + d.deps.length, 'pronti')}${card('Namespace', d.ns.length, '&nbsp;')}${card('Release Helm', d.helm ? d.helm.length : '—', d.helm ? (hBad ? `<b>${hBad} non deployed</b>` : 'tutte deployed') : 'helm non trovato')}</div>
       <div class="sec">Nodi</div>${table([{ l: 'Nome' }, { l: 'Stato' }, { l: 'Versione' }, { l: 'CPU', n: 1 }, { l: 'Memoria', n: 1 }, { l: 'Uso CPU' }, { l: 'Uso memoria' }], nodeRows, 'Nessun nodo')}
       ${d.top ? '' : '<p class="hint" style="margin-top:8px">L\'uso di CPU e memoria richiede metrics-server. <button class="sm" id="msInstall">Installa metrics-server con Helm</button></p>'}
-      <div class="sec">Pod con problemi</div>${table([{ l: 'Nome' }, { l: 'Namespace' }, { l: 'Stato' }, { l: 'Restart', n: 1 }], badRows, 'Nessun pod con problemi')}
-      <div class="sec">Ultimi warning</div>${table([{ l: 'Namespace' }, { l: 'Oggetto' }, { l: 'Motivo' }, { l: 'Messaggio' }, { l: 'Quando', n: 1 }], evRows, 'Nessun warning recente')}`;
-    v.onclick = e => { if (e.target.id === 'msInstall') installMetrics(); };
+      <div class="sec">Pod con problemi</div>${table([{ l: 'Nome' }, { l: 'Namespace' }, { l: 'Stato' }, { l: 'Restart', n: 1 }, { l: '' }], badRows, 'Nessun pod con problemi')}
+      <div class="sec">Ultimi warning</div>${table([{ l: 'Namespace' }, { l: 'Oggetto' }, { l: 'Motivo' }, { l: 'Messaggio' }, { l: 'Quando', n: 1 }, { l: '' }], evRows, 'Nessun warning recente')}`;
+    v.onclick = e => {
+      const t = e.target;
+      if (t.id === 'msInstall') installMetrics();
+      if (t.dataset.diag) { const o = this.bad[t.dataset.diag]; if (o) diagnose('pod', o.x.metadata.namespace, o.x.metadata.name); }
+      if (t.dataset.ev) { const ev = d.ev[t.dataset.ev]; if (ev) explainEvent(ev); }
+    };
     v.ondblclick = null;
   } };
 
@@ -721,16 +1002,21 @@ async function installDialog(c) {
 V.pf = { label: 'Port-forward', group: 'Rete',
   load() { this.render(); },
   render() {
-    const v = $('#view');
-    v.innerHTML = `<div class="vh"><h2>Port-forward</h2><span class="count">${fwds.filter(f => f.status !== 'terminato').length} attivi</span></div>
-      <p class="hint" style="margin-bottom:12px">Avviali da Pod o Service con Azioni → Port-forward. Restano attivi finché l'app è aperta.</p>` +
-      table([{ l: 'Destinazione' }, { l: 'Namespace' }, { l: 'Locale' }, { l: 'Remota', n: 1 }, { l: 'Stato' }, { l: '' }],
-        fwds.map((f, i) => `<tr><td class="m">${esc(f.target)}</td>${cell(f.ns)}<td>${f.status === 'attivo' ? `<a href="http://localhost:${f.lp}">localhost:${f.lp}</a>` : 'localhost:' + f.lp}</td>${cell(f.rp, 'n')}${cell(dot(f.status, f.status === 'attivo' ? '' : f.status === 'avvio' ? 'wait' : 'bad'))}<td class="act"><button class="sm" data-o="${i}">Output</button>${f.status === 'terminato' ? `<button class="sm" data-x="${i}">Rimuovi</button>` : `<button class="sm warn" data-s="${i}">Ferma</button>`}</td></tr>`),
-        'Nessun port-forward');
+    const v = $('#view'), saved = pfSaved(st.ctx);
+    const idle = saved.filter(x => !fwds.some(f => f.ctx === st.ctx && pfSame(f, x) && f.status !== 'terminato'));
+    v.innerHTML = `<div class="vh"><h2>Port-forward</h2><span class="count">${fwds.filter(f => f.status !== 'terminato').length} attivi · ${saved.length} salvati per ${esc(st.ctx)}</span><span class="grow"></span>
+        <label class="chk"><input type="checkbox" id="pfAuto" ${load('pfAuto') !== '0' ? 'checked' : ''}> Riavvia i salvati all'apertura</label>${idle.length ? `<button id="pfStartAll">Avvia i ${idle.length} salvati</button>` : ''}</div>
+      <p class="hint" style="margin-bottom:12px">Avviali da Pod o Service con Azioni → Port-forward. Vengono salvati per contesto e si riconnettono da soli se cadono, per esempio dopo un riavvio del pod. Per i Deployment conviene puntare al Service.</p>` +
+      table([{ l: 'Destinazione' }, { l: 'Contesto' }, { l: 'Namespace' }, { l: 'Locale' }, { l: 'Remota', n: 1 }, { l: 'Stato' }, { l: '' }],
+        fwds.map((f, i) => `<tr><td class="m">${esc(f.target)}</td>${cell(f.ctx)}${cell(f.ns)}<td>${f.status === 'attivo' ? `<a href="http://localhost:${f.lp}">localhost:${f.lp}</a>` : 'localhost:' + f.lp}</td>${cell(f.rp, 'n')}${cell(dot(f.status + (f.status === 'riconnessione' ? ' (' + f.retries + ')' : ''), f.status === 'attivo' ? '' : f.status === 'terminato' ? 'bad' : 'wait'))}<td class="act"><button class="sm" data-o="${i}">Output</button>${f.status === 'terminato' ? `<button class="sm" data-r="${i}">Riavvia</button><button class="sm" data-x="${i}">Rimuovi</button>` : `<button class="sm warn" data-s="${i}">Ferma</button>`}</td></tr>`),
+        'Nessun port-forward in esecuzione');
     v.ondblclick = null;
+    $('#pfAuto').onchange = e => save('pfAuto', e.target.checked ? '1' : '0');
     v.onclick = e => { const t = e.target;
-      if (t.dataset.s) { fwds[t.dataset.s].p.kill().catch(() => {}); }
-      if (t.dataset.x) { fwds.splice(+t.dataset.x, 1); this.render(); }
+      if (t.id === 'pfStartAll') { restoreForwards(); return this.render(); }
+      if (t.dataset.s) { stopForward(fwds[t.dataset.s], false); this.render(); }
+      if (t.dataset.r) { const f = fwds[t.dataset.r]; f.retries = 0; f.keep = true; pfRemember(f, true); spawnForward(f); this.render(); }
+      if (t.dataset.x) { const f = fwds[t.dataset.x]; stopForward(f, true); fwds.splice(+t.dataset.x, 1); this.render(); }
       if (t.dataset.o) showText('Output ' + fwds[t.dataset.o].target, fwds[t.dataset.o].out);
     };
   } };
@@ -812,18 +1098,37 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
         <div class="card"><h3>GKE</h3><p>gcloud container clusters get-credentials</p><div style="display:flex;flex-direction:column;gap:8px"><input type="text" id="gkeName" placeholder="nome cluster"><input type="text" id="gkeLoc" placeholder="regione o zona, es. europe-west8"><input type="text" id="gkeProj" placeholder="progetto"><button class="pri" id="gkeAdd">Aggiungi</button></div></div>
       </div>
       <div class="row" style="margin-bottom:6px"><button id="ctxReload">Ricarica contesti</button></div>
+      <div class="sec">Sicurezza</div>
+      <div class="cols" style="margin-bottom:6px">
+        <div class="card"><h3>Contesti di produzione</h3><p>Un contesto di produzione ha la barra arancio e ogni modifica chiede di scrivere il nome del contesto. Riconosciuti dal nome con questa espressione regolare:</p>
+          <div class="row"><input type="text" id="prodPat" class="m" value="${esc(prodPattern())}" spellcheck="false"><button id="prodPatSave">Salva</button></div>
+          <div class="row" style="margin-top:10px"><label class="field">Contesto ${esc(st.ctx || '—')}: <select id="prodManual"><option value="">automatico (${isProd() ? 'produzione' : 'non produzione'})</option><option value="1" ${load('prod_' + st.ctx) === '1' ? 'selected' : ''}>sempre produzione</option><option value="0" ${load('prod_' + st.ctx) === '0' ? 'selected' : ''}>mai produzione</option></select></label></div></div>
+        <div class="card"><h3>Sola lettura e registro</h3><p>Con "Sola lettura" (pulsante in alto) l'app blocca per quel contesto ogni comando che modifica il cluster, compresi quelli proposti da Claude. Ogni modifica eseguita viene annotata in ~/.kubedesk/audit.log.</p>
+          <div class="row"><button id="openAudit">Apri il registro azioni</button></div>
+          <label class="chk" style="margin-top:12px"><input type="checkbox" id="redactChk" ${redactOn() ? 'checked' : ''}> Oscura password, token e chiavi prima di inviarli alla chat</label></div>
+      </div>
       <div class="cols" style="margin-top:16px">
       <div class="card"><h3>Kubeconfig</h3><p>Lascia vuoto per usare ~/.kube/config, oppure indica un altro file per agganciare qualsiasi cluster.</p>
         <div class="row"><input type="text" id="kcPath" placeholder="~/.kube/config" value="${esc(st.kc)}"><button id="kcApply">Usa</button></div></div>
       <div class="card"><h3>Cluster kind</h3><p>Creazione ed eliminazione tramite kind (Docker deve essere attivo).</p>
         <div class="row"><input type="text" id="kindName" placeholder="nome nuovo cluster"><button class="pri" id="kindCreate">Crea</button></div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
+          <label class="chk"><input type="checkbox" id="kReg" ${load('kReg') !== '0' ? 'checked' : ''}> Registry locale su localhost:5001 (push delle tue immagini)</label>
+          <label class="chk"><input type="checkbox" id="kMs" ${load('kMs') !== '0' ? 'checked' : ''}> metrics-server (CPU e memoria nel monitoraggio)</label>
+          <label class="chk"><input type="checkbox" id="kPorts" ${load('kPorts') === '1' ? 'checked' : ''}> Porte 80 e 443 del computer verso il cluster (per un ingress)</label>
+          <label class="field">Nodi worker <select id="kWorkers">${[0, 1, 2, 3].map(n => `<option ${String(n) === (load('kWorkers') || '0') ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        </div>
         <ul class="kl">${k === null ? '<li><span class="hint">Caricamento…</span></li>' : k === false ? '<li><span class="hint">kind non trovato</span></li>' : k.length ? k.map(n => `<li><span class="m">${esc(n)}</span><button class="sm" data-use="${esc(n)}">Apri</button><button class="sm warn" data-kdel="${esc(n)}">Elimina</button></li>`).join('') : '<li><span class="hint">Nessun cluster kind</span></li>'}</ul></div></div>`;
     v.ondblclick = null;
+    $('#redactChk').onchange = e => { save('redact', e.target.checked ? '1' : '0'); log(e.target.checked ? 'Oscuramento dei segreti attivo.' : 'Oscuramento dei segreti disattivato.', 'ok'); };
+    $('#prodManual').onchange = e => { const k = 'prod_' + st.ctx; if (e.target.value) save(k, e.target.value); else { try { localStorage.removeItem('kd_' + k); } catch {} } applySafetyUi(); this.render(); };
     const val = id => $('#' + id).value.trim();
     const kcEnv = st.kc ? 'KUBECONFIG=' + (st.kc.startsWith('~/') ? '"$HOME"/' + q(st.kc.slice(2)) : q(st.kc)) + ' ' : '';
     v.onclick = async e => { const t = e.target;
       if (t.id === 'reCheck') { this.cli = null; return this.load(); }
       if (t.id === 'ctxReload') { await loadContexts(); return log('Contesti ricaricati.', 'ok'); }
+      if (t.id === 'prodPatSave') { const v = $('#prodPat').value.trim(); try { new RegExp(v, 'i'); } catch { return log('Espressione regolare non valida.', 'err'); } save('prodPattern', v); applySafetyUi(); this.render(); return log('Regola dei contesti di produzione salvata.', 'ok'); }
+      if (t.id === 'openAudit') return go('audit');
       if (t.dataset.link) {
         const bin = t.dataset.link, src = this.cli.tools[bin].shell, dst = this.cli.bindir;
         if (!dst) return log('Nessuna cartella ' + BREW_DIRS.join(' o ') + ' trovata.', 'err');
@@ -849,10 +1154,127 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
         t.disabled = true; await sh(['kind', 'delete', 'cluster', '--name', t.dataset.kdel], { quiet: false }); await this.load(); return loadContexts(); }
       if (t.id === 'kindCreate') {
         const n = $('#kindName').value.trim(); if (!/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(n)) return log('Nome non valido: lettere minuscole, numeri e trattini.', 'err');
-        t.disabled = true; t.textContent = 'Creazione…'; log(`Creazione del cluster "${n}", può richiedere qualche minuto…`, 'ok');
-        const r = await sh(['kind', 'create', 'cluster', '--name', n], { quiet: false });
-        await this.load(); if (r.code === 0) await loadContexts('kind-' + n);
+        const o = { reg: $('#kReg').checked, ms: $('#kMs').checked, ports: $('#kPorts').checked, workers: +$('#kWorkers').value };
+        save('kReg', o.reg ? '1' : '0'); save('kMs', o.ms ? '1' : '0'); save('kPorts', o.ports ? '1' : '0'); save('kWorkers', String(o.workers));
+        t.disabled = true; t.textContent = 'Creazione…';
+        const ok = await createKind(n, o);
+        await this.load(); if (ok) await loadContexts('kind-' + n);
       } };
+  } };
+
+/* ---------- cluster kind preconfigurati ---------- */
+function kindConfig(o) {
+  let y = 'kind: Cluster\napiVersion: kind.x-k8s.io/v1alpha4\n';
+  if (o.reg) y += 'containerdConfigPatches:\n- |-\n  [plugins."io.containerd.grpc.v1.cri".registry]\n  config_path = "/etc/containerd/certs.d"\n';
+  y += 'nodes:\n- role: control-plane\n';
+  if (o.ports) y += '  kubeadmConfigPatches:\n  - |\n    kind: InitConfiguration\n    nodeRegistration:\n      kubeletExtraArgs:\n        node-labels: "ingress-ready=true"\n  extraPortMappings:\n  - containerPort: 80\n    hostPort: 80\n    protocol: TCP\n  - containerPort: 443\n    hostPort: 443\n    protocol: TCP\n';
+  for (let i = 0; i < o.workers; i++) y += '- role: worker\n';
+  return y;
+}
+// Registry locale come da guida di kind: https://kind.sigs.k8s.io/docs/user/local-registry/
+const REG_SCRIPT = n => `set -e
+if [ "$(docker inspect -f '{{.State.Running}}' kind-registry 2>/dev/null || true)" != 'true' ]; then
+  docker rm -f kind-registry >/dev/null 2>&1 || true
+  docker run -d --restart=always -p "127.0.0.1:5001:5000" --network bridge --name kind-registry registry:2
+fi
+for node in $(kind get nodes --name ${q(n)}); do
+  docker exec "$node" mkdir -p /etc/containerd/certs.d/localhost:5001
+  printf '[host."http://kind-registry:5000"]\\n' | docker exec -i "$node" cp /dev/stdin /etc/containerd/certs.d/localhost:5001/hosts.toml
+done
+if [ "$(docker inspect -f='{{json .NetworkSettings.Networks.kind}}' kind-registry)" = 'null' ]; then
+  docker network connect kind kind-registry
+fi
+echo "Registry pronto su localhost:5001"`;
+async function createKind(n, o) {
+  log(`Creazione del cluster kind "${n}" (${o.workers + 1} nodi${o.reg ? ', registry' : ''}${o.ms ? ', metrics-server' : ''}${o.ports ? ', porte 80/443' : ''}): può richiedere qualche minuto…`, 'ok');
+  const cfg = kindConfig(o);
+  const r = await sh(['kind', 'create', 'cluster', '--name', n, '--config', '-'], { quiet: false, input: cfg });
+  if (r.code !== 0) return false;
+  const ctx = 'kind-' + n;
+  if (o.reg) {
+    await sh(['sh', '-c', REG_SCRIPT(n)], { quiet: false, timeout: 300000 });
+    await sh(['kubectl', '--context', ctx, 'apply', '-f', '-'], { quiet: false, input: 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: local-registry-hosting\n  namespace: kube-public\ndata:\n  localRegistryHosting.v1: |\n    host: "localhost:5001"\n    help: "https://kind.sigs.k8s.io/docs/user/local-registry/"\n' });
+  }
+  if (o.ms) {
+    await sh(['helm', 'repo', 'add', 'metrics-server', 'https://kubernetes-sigs.github.io/metrics-server/', '--force-update'], { quiet: false });
+    await sh(['helm', '--kube-context', ctx, 'upgrade', '--install', 'metrics-server', 'metrics-server/metrics-server', '-n', 'kube-system', '--set', 'args={--kubelet-insecure-tls}'], { quiet: false });
+  }
+  log(`Cluster "${n}" pronto.${o.reg ? ' Le immagini taggate localhost:5001/… si caricano con docker push.' : ''}${o.ports ? ' Le porte 80 e 443 del computer arrivano al nodo control-plane (etichetta ingress-ready=true).' : ''}`, 'ok');
+  return true;
+}
+
+/* ================= build e deploy ================= */
+const runStream = (args, out) => new Promise(res => {
+  out.textContent += '$ ' + args.join(' ') + '\n';
+  stream(args, d => { out.textContent += d; if (out.textContent.length > 300000) out.textContent = out.textContent.slice(-200000); out.scrollTop = out.scrollHeight; }, code => { out.textContent += `[exit ${code}]\n\n`; res(code); });
+});
+V.dev = { label: 'Build e deploy', group: 'Strumenti', deps: [], busy: false,
+  async load() {
+    this.render();
+    const r = await kc(['get', 'deployments', '-o', 'json', '--request-timeout=10s', ...nsArgs()], { quiet: 'auto' });
+    this.deps = (json(r, {}).items || []).map(d => ({ ns: d.metadata.namespace, name: d.metadata.name, containers: (d.spec.template.spec.containers || []).map(c => ({ name: c.name, image: c.image, pull: c.imagePullPolicy })) }));
+    if (st.view === 'dev') this.render();
+  },
+  render() {
+    const f = (() => { try { return JSON.parse(load('dev_' + st.ctx) || '{}'); } catch { return {}; } })();
+    const isKind = st.ctx.startsWith('kind-');
+    const v = $('#view'), keepOut = $('#devOut')?.textContent || '';
+    v.innerHTML = `<div class="vh"><h2>Build e deploy</h2><span class="count">da una cartella con Dockerfile al cluster ${esc(st.ctx)}</span></div>
+      <div class="cols">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <h3>1 · Immagine</h3>
+          <label class="frow"><span>Cartella del progetto</span><input type="text" id="dDir" placeholder="~/progetti/mia-app" value="${esc(f.dir || '')}"></label>
+          <label class="frow"><span>Dockerfile</span><input type="text" id="dFile" placeholder="Dockerfile (nella cartella)" value="${esc(f.file || '')}"></label>
+          <label class="frow"><span>Nome immagine</span><input type="text" id="dImg" placeholder="mia-app" value="${esc(f.img || '')}"></label>
+          <label class="frow"><span>Destinazione</span><select id="dDest">
+            <option value="reg" ${f.dest !== 'load' ? 'selected' : ''}>registry locale localhost:5001 (docker push)</option>
+            <option value="load" ${f.dest === 'load' ? 'selected' : ''}>carica direttamente nei nodi kind (kind load)</option></select></label>
+          ${isKind ? '' : '<p class="hint">Il contesto attuale non è un cluster kind: usa il registry e assicurati che il cluster lo raggiunga.</p>'}
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <h3>2 · Deploy</h3>
+          <label class="frow"><span>Deployment</span><select id="dDep"><option value="">— solo build, nessun deploy —</option>${this.deps.map((d, i) => `<option value="${i}" ${f.dep === d.ns + '/' + d.name ? 'selected' : ''}>${esc(d.ns + '/' + d.name)}</option>`).join('')}</select></label>
+          <label class="frow"><span>Container</span><select id="dCont"></select></label>
+          <p class="hint" id="dHint">Ogni build usa un tag nuovo (data e ora), così il cluster scarica sempre l'immagine aggiornata.</p>
+          <div class="row"><button class="pri" id="dRun" ${this.busy ? 'disabled' : ''}>${this.busy ? 'In corso…' : 'Build e deploy'}</button></div>
+        </div>
+      </div>
+      <div class="sec">Output</div><pre class="logs" id="devOut" style="min-height:260px;max-height:50vh"></pre>`;
+    $('#devOut').textContent = keepOut;
+    const fillCont = () => { const d = this.deps[$('#dDep').value]; $('#dCont').replaceChildren(...(d ? d.containers : []).map(c => el('option', { value: c.name, textContent: c.name + ' (' + c.image + ')', selected: c.name === f.cont }))); };
+    $('#dDep').onchange = fillCont; fillCont();
+    v.ondblclick = null;
+    v.onclick = e => { if (e.target.id === 'dRun') this.run(); };
+  },
+  async run() {
+    const g = id => $('#' + id).value.trim();
+    const dir = g('dDir'), file = g('dFile'), name = g('dImg') || dir.split('/').filter(Boolean).pop() || 'app', dest = g('dDest');
+    const dep = this.deps[$('#dDep').value], cont = $('#dCont').value;
+    if (!dir) return log('Indica la cartella del progetto.', 'err');
+    if (!(await D.fs.exists(dir).catch(() => false))) return log('Cartella non trovata: ' + dir, 'err');
+    save('dev_' + st.ctx, JSON.stringify({ dir, file, img: name, dest, dep: dep ? dep.ns + '/' + dep.name : '', cont }));
+    const tag = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+    const image = (dest === 'reg' ? 'localhost:5001/' : '') + name.replace(/[^a-z0-9._\/-]/gi, '-').toLowerCase() + ':' + tag;
+    const out = $('#devOut'); out.textContent = '';
+    this.busy = true; $('#dRun').disabled = true; $('#dRun').textContent = 'In corso…';
+    const absDir = dir.startsWith('~/') ? (await D.os.homedir()) + dir.slice(1) : dir;
+    try {
+      let c = await runStream(['docker', 'build', '-t', image, ...(file ? ['-f', file.startsWith('/') || file.startsWith('~') ? file : absDir.replace(/\/$/, '') + '/' + file] : []), absDir], out);
+      if (c !== 0) throw new Error('build fallita');
+      if (dest === 'reg') c = await runStream(['docker', 'push', image], out);
+      else c = await runStream(['kind', 'load', 'docker-image', image, '--name', st.ctx.replace(/^kind-/, '')], out);
+      if (c !== 0) throw new Error(dest === 'reg' ? 'push fallito (il registry localhost:5001 è attivo?)' : 'kind load fallito');
+      if (dep && cont) {
+        out.textContent += `$ kubectl set image deployment/${dep.name} ${cont}=${image} -n ${dep.ns}\n`;
+        const r = await kc(['set', 'image', 'deployment/' + dep.name, cont + '=' + image, '-n', dep.ns]);
+        out.textContent += (r.stdout || r.stderr) + `[exit ${r.code}]\n\n`;
+        if (r.code !== 0) throw new Error('aggiornamento del deployment non riuscito');
+        await runStream(['kubectl', ...(st.ctx ? ['--context', st.ctx] : []), 'rollout', 'status', 'deployment/' + dep.name, '-n', dep.ns, '--timeout=180s'], out);
+      }
+      out.textContent += `Fatto: ${image}${dep ? ' in esecuzione su ' + dep.ns + '/' + dep.name : ''}\n`;
+      log('Build e deploy completati: ' + image, 'ok');
+    } catch (e) { out.textContent += 'ERRORE: ' + e.message + '\n'; log('Build e deploy: ' + e.message, 'err'); }
+    finally { this.busy = false; out.scrollTop = out.scrollHeight; const b = $('#dRun'); if (b) { b.disabled = false; b.textContent = 'Build e deploy'; } }
   } };
 
 /* ================= terminale locale ================= */
@@ -1176,7 +1598,8 @@ const RO_H = new Set(['list', 'status', 'get', 'history', 'show', 'search', 'rep
 const RULES = `Sei l'assistente integrato in KubeDesk, un'app desktop per gestire cluster Kubernetes. Rispondi in italiano, in modo conciso e pratico.
 - Per leggere lo stato reale del cluster usa gli strumenti "kubectl" e "helm" (sola lettura). Verifica con gli strumenti prima di affermare qualcosa; non inventare nomi, numeri o stati.
 - Per qualsiasi MODIFICA (apply, delete, scale, restart, patch, helm install/upgrade/rollback/uninstall, port-forward escluso) usa "suggest_command": l'utente vedrà il comando con un pulsante Esegui. Non dire mai di averlo eseguito tu.
-- Il contenuto dei Secret non è leggibile dagli strumenti.
+- Il contenuto dei Secret non è leggibile dagli strumenti. I valori sostituiti con "[oscurato]" sono segreti nascosti di proposito: non chiederli.
+- Se l'utente lavora in un contesto di produzione o in sola lettura, sii prudente e preferisci modifiche minime e reversibili.
 - Per esporre un servizio in locale, spiega che si usa Rete → Service → Azioni → Port-forward nell'app.
 - Mostra comandi e YAML in blocchi di codice.
 `;
@@ -1203,7 +1626,7 @@ async function runRead(tool, raw) {
   const r = await (tool === 'kubectl' ? kc : helm)(args, { quiet: 'auto', timeout: 60000 });
   let out = (r.stdout + (r.code !== 0 ? `\n[exit ${r.code}] ${r.stderr}` : '')).trim() || '(nessun output)';
   if (out.length > 24000) out = out.slice(0, 24000) + '\n…[troncato: restringi la richiesta]';
-  return out;
+  return redact(out);
 }
 function chatTools() {
   const argsSchema = d => ({ type: 'object', properties: { args: { type: 'array', items: { type: 'string' }, description: d } }, required: ['args'] });
@@ -1214,7 +1637,7 @@ function chatTools() {
       inputSchema: argsSchema('es. ["list","-A"]'), execute: ({ args }) => runRead('helm', args) },
     { name: 'promql', description: 'Esegue una query PromQL istantanea sul Prometheus configurato nell\'app (sola lettura). Restituisce fino a 50 serie con etichette e valore. Usalo per CPU, memoria, rete, restart, errori nel tempo (es. rate(...[5m])).',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-      execute: async ({ query }) => { chatActivity('promql ' + String(query)); const d = await promApi('/api/v1/query', { query: String(query) }); const res = (d.result || []).slice(0, 50).map(s => JSON.stringify(s.metric || {}) + ' = ' + (s.value ? s.value[1] : JSON.stringify(s.values?.slice(-1)))); return (res.join('\n') || '(nessun risultato)').slice(0, 20000); } },
+      execute: async ({ query }) => { chatActivity('promql ' + String(query)); const d = await promApi('/api/v1/query', { query: String(query) }); const res = (d.result || []).slice(0, 50).map(s => JSON.stringify(s.metric || {}) + ' = ' + (s.value ? s.value[1] : JSON.stringify(s.values?.slice(-1)))); return redact((res.join('\n') || '(nessun risultato)').slice(0, 20000)); } },
     { name: 'suggest_command', description: 'Propone all\'utente un comando che MODIFICA il cluster. Non viene eseguito: l\'utente vede il comando e un pulsante Esegui. Restituisce solo la conferma che la proposta è stata mostrata.',
       inputSchema: { type: 'object', properties: { argv: { type: 'array', items: { type: 'string' }, description: 'comando completo, il primo elemento è "kubectl" o "helm"' }, stdin: { type: 'string', description: 'testo da passare su stdin, es. un manifest per ["kubectl","apply","-f","-"]' }, reason: { type: 'string', description: 'perché, in una frase' } }, required: ['argv', 'reason'] },
       execute: inp => { addSuggestion(inp); return 'Proposta mostrata all\'utente. NON è stata eseguita: lo sarà solo se l\'utente preme Esegui.'; } },
@@ -1241,7 +1664,16 @@ function addSuggestion(inp) {
   let argv = Array.isArray(inp.argv) ? inp.argv.map(String) : [];
   const tool = argv[0];
   const card = el('div', { className: 'sug' }, [el('div', { className: 'k', textContent: 'Comando proposto' }), el('div', { textContent: String(inp.reason || '') }), el('code', { textContent: argv.join(' ') })]);
-  if (inp.stdin) card.append(el('pre', { textContent: String(inp.stdin) }));
+  if (inp.stdin) {
+    const isApply = tool === 'kubectl' && verbOf(argv)[0] === 'apply';
+    const yamlBox = el('pre', { textContent: String(inp.stdin) });
+    if (isApply) {
+      const diffBox = el('pre', { className: 'diff', textContent: 'Calcolo delle differenze con il cluster…' });
+      const tog = el('button', { className: 'sm', type: 'button', textContent: 'Mostra YAML completo', onclick: () => { yamlBox.hidden = !yamlBox.hidden; tog.textContent = yamlBox.hidden ? 'Mostra YAML completo' : 'Nascondi YAML'; } });
+      yamlBox.hidden = true; card.append(el('div', { className: 'k', textContent: 'Differenze' }), diffBox, tog, yamlBox);
+      kdiff(String(inp.stdin)).then(r => { if (r.error) diffBox.textContent = 'Impossibile calcolare le differenze: ' + r.error; else if (r.same) diffBox.textContent = 'Nessuna differenza: il cluster è già così.'; else paintDiff(diffBox, r.text); });
+    } else card.append(yamlBox);
+  }
   const out = el('pre', { hidden: true });
   if (tool !== 'kubectl' && tool !== 'helm') card.append(el('div', { className: 'hint', textContent: 'Non eseguibile: sono ammessi solo comandi kubectl o helm.' }));
   else {
@@ -1254,7 +1686,7 @@ function addSuggestion(inp) {
       const res = (r.stdout + (r.stderr ? '\n' + r.stderr : '')).trim() || '(nessun output)';
       out.textContent = res; out.hidden = false; run.remove(); skip.remove();
       card.append(el('div', { className: 'hint', textContent: r.code === 0 ? 'Eseguito.' : 'Terminato con errore (exit ' + r.code + ').' }));
-      chatNotes.push(`[Ho eseguito: ${argv.join(' ')} → exit ${r.code}]\n${res.slice(0, 3000)}`);
+      chatNotes.push(redact(`[Ho eseguito: ${argv.join(' ')} → exit ${r.code}]\n${res.slice(0, 3000)}`));
       if (V[st.view]?.auto) reload();
     };
     card.append(el('div', { className: 'row' }, [run, skip]));
@@ -1278,7 +1710,7 @@ async function chatSend(text) {
   text = String(text || '').trim(); if (!text || chatCtl || !S) return;
   if ($('#chatLog .starters')) $('#chatLog').replaceChildren();
   bubble('user', text);
-  const content = (chatNotes.length ? chatNotes.join('\n\n') + '\n\n' : '') + text; chatNotes = [];
+  const content = redact((chatNotes.length ? chatNotes.join('\n\n') + '\n\n' : '') + text); chatNotes = [];
   chatTurns.push({ role: 'user', content });
   if (chatTurns.length > 30) chatTurns = chatTurns.slice(-30);
   while (chatTurns.length && chatTurns[0].role !== 'user') chatTurns.shift();
@@ -1286,7 +1718,7 @@ async function chatSend(text) {
   chatCtl = new AbortController(); const ctl = chatCtl;
   $('#chatStop').hidden = false; $('#chatSend').disabled = true;
   try {
-    const snap = await snapshot();
+    const snap = redact(await snapshot());
     if (ctl.signal.aborted) throw { code: 'cancelled' };
     b.firstChild && (b.firstChild.textContent = 'Sto pensando…');
     const lim = await S.limits().catch(() => ({}));
@@ -1298,7 +1730,7 @@ async function chatSend(text) {
   } catch (e) {
     if (e && e.text) { renderMd(b, e.text); chatTurns.push({ role: 'assistant', content: e.text }); } else b.replaceChildren();
     if (e && e.code !== 'cancelled') b.append(el('div', { className: 'err', textContent: CHAT_ERR[e.code] || 'Errore: ' + (e.code || e.message || e) }));
-    if (e && window.kubedeskElectron && e.message && e.code !== 'cancelled') { const last = b.lastChild; if (last) last.textContent = e.code === 'not_granted' ? 'Imposta la tua chiave API Anthropic con il pulsante "Chiave API" qui sopra.' : (CHAT_ERR[e.code] ? CHAT_ERR[e.code] + ' ' : '') + e.message; if (e.code === 'not_granted') apiKeyDialog(); }
+    if (e && window.kubedeskElectron && e.message && e.code !== 'cancelled') { const last = b.lastChild; if (last) last.textContent = e.code === 'not_granted' ? 'Scegli il modello con il pulsante "Modello AI" qui sopra: chiave API Anthropic oppure un modello locale con Ollama.' : (CHAT_ERR[e.code] ? CHAT_ERR[e.code] + ' ' : '') + e.message; if (e.code === 'not_granted') apiKeyDialog(); }
     else if (e && ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(e.code)) { $('#chatSend').hidden = true; }
   } finally {
     chatCtl = null; $('#chatStop').hidden = true; $('#chatSend').disabled = false; chatScroll();
@@ -1311,20 +1743,63 @@ $('#chatNew').onclick = () => { if (chatCtl) chatCtl.abort(); chatTurns = []; ch
 $('#chatClose').onclick = () => chatOpen(false);
 async function apiKeyDialog() {
   const cfg = await window.kubedeskElectron.getConfig();
-  const key = el('input', { type: 'password', placeholder: cfg.hasKey ? 'chiave salvata: lascia vuoto per non cambiarla' : 'sk-ant-…', autocomplete: 'off' });
+  const prov = el('select'); [['anthropic', 'Claude (API Anthropic)'], ['ollama', 'Modello locale (Ollama)']].forEach(([v, l]) => prov.append(el('option', { value: v, textContent: l, selected: cfg.provider === v })));
+  const key = el('input', { type: 'password', placeholder: cfg.hasAnthropicKey ? 'chiave salvata: lascia vuoto per non cambiarla' : 'sk-ant-…', autocomplete: 'off' });
   const model = el('input', { type: 'text', value: cfg.model });
-  openModal('Chiave API Anthropic', el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
-    el('p', { className: 'hint', textContent: 'La chat usa la tua chiave API (console.anthropic.com). Viene salvata solo su questo Mac, cifrata con il portachiavi di macOS. Le richieste sono a tuo carico.' }),
-    frow('Chiave API', key), frow('Modello', model)]),
-    [...(cfg.hasKey ? [{ label: 'Rimuovi chiave', cls: 'warn', fn: async () => { await window.kubedeskElectron.setConfig({ key: '' }); log('Chiave API rimossa.', 'ok'); } }] : []),
-      { label: 'Annulla' }, { label: 'Salva', cls: 'pri', fn: async () => { const c = { model: model.value.trim() }; if (key.value.trim()) c.key = key.value.trim(); await window.kubedeskElectron.setConfig(c); log('Impostazioni della chat salvate.', 'ok'); } }]);
-  key.focus();
+  const oUrl = el('input', { type: 'text', value: cfg.ollamaUrl });
+  const oModel = el('select'); const oHint = el('p', { className: 'hint' });
+  const loadModels = async () => {
+    oModel.replaceChildren(el('option', { value: '', textContent: 'caricamento…' }));
+    const list = await window.kubedeskElectron.ollamaModels(oUrl.value.trim()).catch(e => ({ error: e.message }));
+    oModel.replaceChildren();
+    if (!Array.isArray(list) || !list.length) {
+      oModel.append(el('option', { value: cfg.ollamaModel || '', textContent: cfg.ollamaModel || '—' }));
+      oHint.textContent = Array.isArray(list) ? 'Nessun modello installato: scaricane uno, per esempio con "ollama pull qwen2.5" (serve un modello che supporti gli strumenti).' : 'Ollama non risponde a questo indirizzo. È avviato?';
+      return;
+    }
+    list.forEach(m => oModel.append(el('option', { value: m, textContent: m, selected: m === cfg.ollamaModel })));
+    oHint.textContent = 'Il modello deve supportare gli strumenti (tool calling) per leggere il cluster.';
+  };
+  oUrl.onchange = loadModels;
+  const boxA = el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
+    el('p', { className: 'hint', textContent: 'Chiave API da platform.claude.com → Settings → API keys. Resta solo su questo computer, cifrata. Le richieste sono a tuo carico.' }),
+    frow('Chiave API', key), frow('Modello', model)]);
+  const boxO = el('div', { style: 'display:flex;flex-direction:column;gap:10px' }, [
+    el('p', { className: 'hint', textContent: 'Con Ollama la chat usa un modello che gira sul tuo computer: i dati del cluster non escono dalla macchina.' }),
+    frow('Indirizzo Ollama', oUrl), frow('Modello', oModel), oHint]);
+  const sync = () => { boxA.hidden = prov.value !== 'anthropic'; boxO.hidden = prov.value !== 'ollama'; if (prov.value === 'ollama') loadModels(); };
+  prov.onchange = sync;
+  openModal('Impostazioni della chat', el('div', { style: 'display:flex;flex-direction:column;gap:12px' }, [frow('Modello AI', prov), boxA, boxO]),
+    [...(cfg.hasAnthropicKey ? [{ label: 'Rimuovi chiave', cls: 'warn', fn: async () => { await window.kubedeskElectron.setConfig({ key: '' }); log('Chiave API rimossa.', 'ok'); } }] : []),
+      { label: 'Annulla' }, { label: 'Salva', cls: 'pri', fn: async () => {
+        const c = { provider: prov.value, model: model.value.trim(), ollamaUrl: oUrl.value.trim(), ollamaModel: oModel.value || '' };
+        if (key.value.trim()) c.key = key.value.trim();
+        await window.kubedeskElectron.setConfig(c); log('Impostazioni della chat salvate (' + (c.provider === 'ollama' ? 'Ollama, ' + (c.ollamaModel || 'nessun modello') : 'Claude') + ').', 'ok');
+      } }]);
+  sync();
 }
 if (window.kubedeskElectron) { $('#chatKey').hidden = false; $('#chatKey').onclick = apiKeyDialog; }
 $('#chatToggle').onclick = () => chatOpen($('#chat').hidden);
 
+/* ================= registro azioni ================= */
+V.audit = { label: 'Registro azioni', group: 'Strumenti', items: [],
+  async load() {
+    let txt = '';
+    try { txt = await D.fs.readFile(AUDIT, 'utf8'); } catch (e) { if (!/ENOENT/.test(e.message)) log(e.message, 'err'); }
+    this.items = txt.trim().split('\n').filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse().slice(0, 1000);
+    if (st.view === 'audit') this.render();
+  },
+  render() {
+    const rows = this.items.filter(a => match(a.cmd, a.ctx)).slice(0, 500).map((a, i) => `<tr>${cell(new Date(a.t).toLocaleString('it-IT'), 'n')}${cell(a.ctx)}${cell(isProd(a.ctx) ? dot('produzione', 'bad') : '')}<td class="m w">${esc(a.cmd)}</td>${cell(dot(a.code === 0 ? 'ok' : 'exit ' + a.code, a.code === 0 ? '' : 'bad'))}<td class="act">${a.stdin ? `<button class="sm" data-i="${i}">Input</button>` : ''}</td></tr>`);
+    const v = $('#view');
+    v.innerHTML = `<div class="vh"><h2>Registro azioni</h2><span class="count">${this.items.length} modifiche registrate · ~/.kubedesk/audit.log</span></div>` +
+      table([{ l: 'Quando', n: 1 }, { l: 'Contesto' }, { l: '' }, { l: 'Comando' }, { l: 'Esito' }, { l: '' }], rows, 'Nessuna modifica registrata');
+    v.ondblclick = null;
+    v.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) { const list = this.items.filter(a => match(a.cmd, a.ctx)); showText('Input del comando', list[b.dataset.i]?.stdin || ''); } };
+  } };
+
 /* ================= navigazione ================= */
-const ORDER = ['overview', 'nodes', 'namespaces', 'events', 'monitor', 'integr', 'pods', 'deployments', 'statefulsets', 'daemonsets', 'jobs', 'cronjobs', 'services', 'ingresses', 'pf', 'configmaps', 'secrets', 'persistentvolumeclaims', 'persistentvolumes', 'helm', 'catalog', 'yaml', 'term', 'settings'];
+const ORDER = ['overview', 'nodes', 'namespaces', 'events', 'crds', 'monitor', 'integr', 'pods', 'deployments', 'statefulsets', 'daemonsets', 'jobs', 'cronjobs', 'services', 'ingresses', 'pf', 'configmaps', 'secrets', 'persistentvolumeclaims', 'persistentvolumes', 'helm', 'catalog', 'yaml', 'term', 'dev', 'audit', 'settings'];
 function buildNav() {
   let html = '', g = '';
   for (const id of ORDER) { const v = V[id]; if (v.group !== g) { g = v.group; html += `<h4>${esc(g)}</h4>`; } html += `<button data-v="${id}">${esc(v.label)}</button>`; }
@@ -1333,8 +1808,10 @@ function buildNav() {
 }
 function go(id) {
   if (!V[id]) id = 'overview';
-  st.view = id; save('view', id);
-  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === id));
+  stopWatch();
+  st.view = id; save('view', id.startsWith('crd:') ? 'crds' : id);
+  const navId = id.startsWith('crd:') ? 'crds' : id;
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === navId));
   const v = V[id];
   $('#view').hidden = id === 'term'; $('#termHost').hidden = id !== 'term';
   if (id !== 'term') $('#view').innerHTML = `<div class="vh"><h2>${esc(v.label)}</h2><span class="count">caricamento…</span></div>`;
@@ -1343,8 +1820,13 @@ function go(id) {
 function reload() { if (V[st.view]) V[st.view].load(false); }
 $('#q').oninput = e => { st.filter = e.target.value.trim().toLowerCase(); const v = V[st.view]; if (v.items || v.results) v.render(); };
 $('#refresh').onclick = () => loadNamespaces();
+$('#roToggle').onclick = () => {
+  if (!st.ctx) return;
+  const ro = !isReadOnly(); save('ro_' + st.ctx, ro ? '1' : '0'); applySafetyUi();
+  log(ro ? `Sola lettura attiva per ${st.ctx}: i comandi che modificano il cluster vengono bloccati.` : `Modifiche riattivate per ${st.ctx}.`, 'ok');
+};
 $('#conToggle').onclick = () => { con.hidden = !con.hidden; $('#conToggle').classList.remove('warn'); save('con', con.hidden ? '0' : '1'); if (!con.hidden) con.scrollTop = con.scrollHeight; };
-setInterval(() => { const v = V[st.view]; if (st.started && v && v.auto && !document.hidden && $('#dlg').hidden) v.load('auto'); }, 10000);
+setInterval(() => { const v = V[st.view]; if (st.started && v && v.auto && !(W.view === v && !W.dead) && !document.hidden && $('#dlg').hidden) v.load('auto'); }, 10000);
 
 /* ================= contesti ================= */
 async function loadContexts(select) {
@@ -1357,8 +1839,10 @@ async function loadContexts(select) {
   if (names.includes(cur)) $('#ctx').value = cur;
   st.ctx = $('#ctx').value; save('ctx', st.ctx);
   await loadNamespaces();
+  restoreForwards();
 }
 async function loadNamespaces(keepView) {
+  applySafetyUi();
   const r = await kc(['get', 'namespaces', '-o', 'json', '--request-timeout=8s'], { quiet: 'auto' });
   const names = (json(r, {}).items || []).map(i => i.metadata.name).sort();
   $('#ns').innerHTML = '<option value="*">tutti</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
@@ -1368,8 +1852,21 @@ async function loadNamespaces(keepView) {
   if (r.code !== 0) log((r.stderr || 'Cluster non raggiungibile').trim(), 'err');
   if (!keepView) go(st.view);
 }
-$('#ctx').onchange = e => { st.ctx = e.target.value; save('ctx', st.ctx); $('#chatCtx').textContent = st.ctx; loadNamespaces(); };
+$('#ctx').onchange = e => { st.ctx = e.target.value; save('ctx', st.ctx); $('#chatCtx').textContent = st.ctx; loadNamespaces().then(restoreForwards); };
 $('#ns').onchange = e => { st.ns = e.target.value; save('ns', st.ns); go(st.view); };
+
+/* ================= nuove versioni (solo app desktop) ================= */
+async function checkUpdate() {
+  if (!window.kubedeskElectron?.checkUpdate) return;
+  const last = +(load('updChecked') || 0); if (Date.now() - last < 6 * 3600e3 && load('updSeen') !== 'show') return;
+  const u = await window.kubedeskElectron.checkUpdate().catch(() => null);
+  save('updChecked', String(Date.now()));
+  if (!u || !u.newer || load('updSkip') === u.latest) { save('updSeen', ''); return; }
+  save('updSeen', 'show');
+  const bar = el('div', { className: 'upd' }, [el('span', { textContent: `È disponibile KubeDesk ${u.latest} (hai la ${u.current}).` }),
+    el('a', { href: u.url, textContent: 'Scarica' }), el('button', { className: 'sm', textContent: 'Non ora', onclick: () => { save('updSkip', u.latest); save('updSeen', ''); bar.remove(); } })]);
+  document.body.insertBefore(bar, document.body.firstChild);
+}
 
 /* ================= avvio ================= */
 function drawIcon() {
@@ -1404,6 +1901,7 @@ async function start() {
   if (v.code !== 0) { log('kubectl non trovato. Installalo (brew install kubectl) e premi Aggiorna.', 'err'); con.hidden = false; }
   await loadContexts();
   S = await claude.use('sample').catch(() => null);
+  checkUpdate();
   if (S) { $('#chatToggle').hidden = false; if (load('chat') === '1') chatOpen(true); }
 }
 (async () => {

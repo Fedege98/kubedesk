@@ -103,6 +103,7 @@ const DESKTOP = {
 function errCode(err) {
   if (err.type === 'cancelled') return 'cancelled';
   if (err.type === 'no_key') return 'not_granted';
+  if (err.type === 'no_model') return 'invalid_request';
   if (err.status === 429) return 'rate_limited';
   if (err.status === 400 && /too long|too large|prompt is too long/i.test(err.message)) return 'prompt_too_large';
   if (err.status === 400) return 'invalid_request';
@@ -119,7 +120,7 @@ function mergeTurns(list) {
 }
 async function sample(input, opts = {}) {
   const cfg = await inv('cfg-get');
-  if (!cfg.hasKey) throw { code: 'not_granted', message: 'Chiave API Anthropic non impostata: premi "Chiave API" nella chat.' };
+  if (!cfg.hasKey) throw { code: 'not_granted', message: 'Chiave API Anthropic non impostata: premi "Modello AI" nella chat.' };
   let messages = mergeTurns(typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(m => ({ role: m.role, content: String(m.content) })));
   const tools = opts.tools || [];
   const toolDefs = tools.map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
@@ -168,4 +169,4 @@ sample.json = async (input, opts) => {
 };
 
 window.claude = { use: async name => (name === 'desktop' ? DESKTOP : name === 'sample' ? sample : null) };
-window.kubedeskElectron = { getConfig: () => inv('cfg-get'), setConfig: c => inv('cfg-set', c) };
+window.kubedeskElectron = { getConfig: () => inv('cfg-get'), setConfig: c => inv('cfg-set', c), checkUpdate: () => inv('update-check'), ollamaModels: u => inv('ollama-models', u) };

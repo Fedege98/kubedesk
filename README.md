@@ -44,9 +44,21 @@ Su Linux l'app cerca le CLI in `/usr/local/bin`, `/usr/bin`, `/home/linuxbrew/.l
 
 ## Cosa fa
 
-Risorse del cluster (pod, deployment, service, ingress, secret…), release e catalogo Helm, terminale integrato,
-shell nei pod, port-forward, monitoraggio di CPU e memoria, Prometheus e Grafana, una chat con Claude che legge
-il cluster, e la gestione di cluster kind ed EKS/AKS/GKE.
+- **Cluster:** panoramica, nodi, namespace, eventi e risorse custom (CRD) con le colonne definite dalla CRD.
+  Le tabelle si aggiornano in tempo reale (`kubectl get --watch`) e reggono anche migliaia di elementi.
+- **Workload, rete, configurazione:** pod, deployment, statefulset, daemonset, job, cronjob, service, ingress,
+  configmap, secret, PVC e PV, con YAML (e differenze prima di applicare), describe, log, shell nei pod.
+- **Helm:** release, valori, upgrade, cronologia e rollback; catalogo con repository e installazione.
+- **Monitoraggio:** uso di CPU e memoria per nodo, namespace e pod; Prometheus con query PromQL e grafici; Grafana.
+- **AI:** chat che legge il cluster in sola lettura e propone le modifiche come comandi da approvare (per `apply`
+  mostra le differenze); **Diagnostica** in un clic sui pod e deployment con problemi; **Spiega** su eventi e YAML;
+  oscuramento automatico di password, token e chiavi. Funziona con Claude o con un modello locale tramite Ollama.
+- **Sviluppo locale:** cluster kind con registry locale, metrics-server e porte 80/443; **Build e deploy** da una
+  cartella con Dockerfile al cluster in un clic; port-forward salvati che si riconnettono da soli.
+- **Sicurezza:** contesti di produzione evidenziati, con conferma scrivendo il nome del contesto; modalità
+  **sola lettura** per contesto; registro di ogni modifica in `~/.kubedesk/audit.log`.
+- **Cloud:** aggiunta guidata di cluster EKS, AKS e GKE e installazione delle CLI.
+- **Terminale** integrato a schede e avviso quando esce una nuova versione.
 
 ## Sviluppo
 
@@ -101,11 +113,17 @@ aggiungi `--platform linux/amd64` (più lento, perché emulato).
 
 Senza Docker, su una macchina Linux: `npm install && npm run dist:linux`.
 
-## Chat con Claude
+## Chat e modelli AI
 
-Fuori dall'app Claude la chat usa una **chiave API Anthropic** (console.anthropic.com):
-apri la chat, premi **Chiave API** e incollala. La chiave resta solo sul Mac, cifrata con il portachiavi
-di macOS; le richieste sono a carico di chi la usa. Il modello si può cambiare nella stessa finestra.
+Nell'app desktop, dalla chat premi **Modello AI** e scegli:
+
+- **Claude (API Anthropic):** incolla una chiave API creata su platform.claude.com → Settings → API keys. La chiave
+  resta solo sul computer, cifrata; le richieste sono a carico di chi la usa.
+- **Modello locale (Ollama):** con [Ollama](https://ollama.com) avviato, scegli un modello installato. I dati del
+  cluster non escono dal computer. Serve un modello che supporti gli strumenti (tool calling).
+
+Prima di inviare qualcosa al modello, l'app oscura password, token, chiavi private e credenziali negli URL
+(disattivabile in *Impostazioni → Sicurezza*). Il contenuto dei Secret non viene mai letto dalla chat.
 
 ## Pubblicarla su GitHub
 
@@ -126,6 +144,22 @@ gh run watch
 
 `npm version minor` passa a 1.1.0, `npm version major` a 2.0.0. Usa sempre `npm version`: il numero nel
 `package.json` e quello del tag devono coincidere.
+
+### Firma e notarizzazione Apple (opzionale)
+
+Senza firma, al primo avvio macOS chiede di aprire l'app con tasto destro → Apri. Con un account Apple Developer
+il workflow firma e notarizza da solo i `.dmg`: aggiungi questi segreti in *Settings → Secrets and variables →
+Actions* del repository:
+
+| Segreto | Contenuto |
+|---|---|
+| `MAC_CERT_P12` | Il certificato "Developer ID Application" esportato in `.p12`, codificato in base64 (`base64 -i cert.p12 \| pbcopy`) |
+| `MAC_CERT_PASSWORD` | La password scelta durante l'esportazione del `.p12` |
+| `APPLE_ID` | L'Apple ID dell'account sviluppatore |
+| `APPLE_APP_SPECIFIC_PASSWORD` | Una password specifica per app, da appleid.apple.com |
+| `APPLE_TEAM_ID` | Il Team ID dell'account sviluppatore |
+
+Se i segreti non ci sono, il workflow continua a produrre `.dmg` non firmati.
 
 ### Link
 

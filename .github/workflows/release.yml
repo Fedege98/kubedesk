@@ -24,6 +24,9 @@ jobs:
           - os: ubuntu-latest     # Linux x64
             target: --linux AppImage deb
     runs-on: ${{ matrix.os }}
+    env:
+      # Firma e notarizzazione Apple: attive solo se nel repository ci sono i segreti (vedi README)
+      HAS_SIGNING: ${{ secrets.MAC_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,9 +37,20 @@ jobs:
         with:
           python-version: '3.11'
       - run: npm ci
-      - run: npx electron-builder ${{ matrix.target }} --publish never
+      - name: Build (senza firma)
+        if: runner.os != 'macOS' || env.HAS_SIGNING != 'true'
+        run: npx electron-builder ${{ matrix.target }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
+      - name: Build firmata e notarizzata (macOS)
+        if: runner.os == 'macOS' && env.HAS_SIGNING == 'true'
+        run: npx electron-builder ${{ matrix.target }} --publish never -c.mac.notarize=true
+        env:
+          CSC_LINK: ${{ secrets.MAC_CERT_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ matrix.os }}

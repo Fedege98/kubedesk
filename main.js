@@ -162,8 +162,9 @@ function getKey() {
   if (!c.key) return '';
   try { return c.enc ? safeStorage.decryptString(Buffer.from(c.key, 'base64')) : c.key; } catch { return ''; }
 }
-ipcMain.handle('cfg-get', () => { const c = readCfg(); return { hasKey: !!getKey(), model: c.model || DEFAULT_MODEL }; });
-ipcMain.handle('cfg-set', (e, { key, model } = {}) => {
+const cfgPublic = () => { const c = readCfg(); const provider = c.provider || 'anthropic'; return { provider, hasKey: provider === 'ollama' ? true : !!getKey(), hasAnthropicKey: !!getKey(), model: c.model || DEFAULT_MODEL, ollamaUrl: c.ollamaUrl || 'http://localhost:11434', ollamaModel: c.ollamaModel || '' }; };
+ipcMain.handle('cfg-get', () => cfgPublic());
+ipcMain.handle('cfg-set', (e, { key, model, provider, ollamaUrl, ollamaModel } = {}) => {
   const c = readCfg();
   if (typeof key === 'string') {
     if (!key) { delete c.key; delete c.enc; }
@@ -171,27 +172,89 @@ ipcMain.handle('cfg-set', (e, { key, model } = {}) => {
     else { c.key = key; c.enc = false; }
   }
   if (typeof model === 'string') c.model = model.trim() || DEFAULT_MODEL;
+  if (provider === 'anthropic' || provider === 'ollama') c.provider = provider;
+  if (typeof ollamaUrl === 'string') c.ollamaUrl = ollamaUrl.trim().replace(/\/+$/, '') || 'http://localhost:11434';
+  if (typeof ollamaModel === 'string') c.ollamaModel = ollamaModel.trim();
   writeCfg(c);
-  return { hasKey: !!getKey(), model: c.model || DEFAULT_MODEL };
+  return cfgPublic();
 });
+ipcMain.handle('ollama-models', async (e, url) => {
+  try {
+    const r = await fetch(String(url || readCfg().ollamaUrl || 'http://localhost:11434').replace(/\/+$/, '') + '/api/tags');
+    const j = await r.json(); return (j.models || []).map(m => m.name);
+  } catch (x) { return { error: x.message }; }
+});
+
+// Converte una richiesta in stile Anthropic Messages nel formato OpenAI (usato da Ollama) e la risposta all'indietro
+function toOpenAI(body) {
+  const messages = [];
+  for (const m of body.messages || []) {
+    if (typeof m.content === 'string') { messages.push({ role: m.role, content: m.content }); continue; }
+    if (m.role === 'assistant') {
+      const text = m.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      const calls = m.content.filter(b => b.type === 'tool_use').map(b => ({ id: b.id, type: 'function', function: { name: b.name, arguments: JSON.stringify(b.input || {}) } }));
+      messages.push({ role: 'assistant', content: text, ...(calls.length ? { tool_calls: calls } : {}) });
+    } else {
+      for (const b of m.content) {
+        if (b.type === 'tool_result') messages.push({ role: 'tool', tool_call_id: b.tool_use_id, content: typeof b.content === 'string' ? b.content : JSON.stringify(b.content) });
+        else if (b.type === 'text') messages.push({ role: 'user', content: b.text });
+      }
+    }
+  }
+  const out = { messages, stream: false };
+  if (body.tools && body.tools.length) out.tools = body.tools.map(t => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+  return out;
+}
+function fromOpenAI(j) {
+  const ch = (j.choices || [])[0] || {}, msg = ch.message || {}, content = [];
+  if (msg.content) content.push({ type: 'text', text: msg.content });
+  (msg.tool_calls || []).forEach((c, i) => {
+    let input = c.function?.arguments; if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = {}; } }
+    content.push({ type: 'tool_use', id: c.id || 'call_' + Date.now() + '_' + i, name: c.function?.name, input: input || {} });
+  });
+  return { content, stop_reason: (msg.tool_calls || []).length ? 'tool_use' : ch.finish_reason === 'length' ? 'max_tokens' : 'end_turn' };
+}
 ipcMain.handle('anthropic', async (e, reqId, body) => {
-  const key = getKey();
-  if (!key) return { error: { status: 401, type: 'no_key', message: 'Chiave API Anthropic non impostata.' } };
+  const c = readCfg(), provider = c.provider || 'anthropic';
   const ctl = new AbortController(); aborts.set(reqId, ctl);
   try {
+    if (provider === 'ollama') {
+      if (!c.ollamaModel) return { error: { status: 400, type: 'no_model', message: 'Scegli un modello Ollama nelle impostazioni della chat.' } };
+      const r = await fetch((c.ollamaUrl || 'http://localhost:11434') + '/v1/chat/completions', {
+        method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: c.ollamaModel, ...toOpenAI(body) }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return { error: { status: r.status, type: 'http_error', message: j.error?.message || j.error || 'HTTP ' + r.status } };
+      return fromOpenAI(j);
+    }
+    const key = getKey();
+    if (!key) return { error: { status: 401, type: 'no_key', message: 'Chiave API Anthropic non impostata.' } };
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: ctl.signal,
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: readCfg().model || DEFAULT_MODEL, max_tokens: 4096, ...body }),
+      body: JSON.stringify({ model: c.model || DEFAULT_MODEL, max_tokens: 4096, ...body }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { error: { status: r.status, type: j.error?.type || 'http_error', message: j.error?.message || 'HTTP ' + r.status } };
     return j;
   } catch (x) {
-    return { error: { status: 0, type: x.name === 'AbortError' ? 'cancelled' : 'network', message: x.message } };
+    return { error: { status: 0, type: x.name === 'AbortError' ? 'cancelled' : 'network', message: provider === 'ollama' && x.name !== 'AbortError' ? 'Ollama non raggiungibile (' + x.message + '). È avviato?' : x.message } };
   } finally { aborts.delete(reqId); }
 });
 ipcMain.handle('anthropic-abort', (e, reqId) => { const c = aborts.get(reqId); if (c) c.abort(); });
+
+/* ---------- nuove versioni ---------- */
+const cmpVer = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0), y = String(b).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+ipcMain.handle('update-check', async () => {
+  const current = app.getVersion();
+  try {
+    const r = await fetch('https://api.github.com/repos/Fedege98/kubedesk/releases/latest', { headers: { 'User-Agent': 'KubeDesk/' + current, Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return { current, error: 'HTTP ' + r.status };
+    const j = await r.json();
+    return { current, latest: String(j.tag_name || '').replace(/^v/, ''), url: j.html_url, newer: cmpVer(j.tag_name, current) > 0 };
+  } catch (e) { return { current, error: e.message }; }
+});
 
 /* ---------- avvio ---------- */
 app.setName('KubeDesk');
