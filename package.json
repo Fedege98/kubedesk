@@ -9,7 +9,8 @@
     "postinstall": "node scripts/copy-vendor.js && electron-builder install-app-deps",
     "start": "electron .",
     "dist": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg",
-    "dist:linux": "electron-builder --linux AppImage deb"
+    "dist:linux": "electron-builder --linux AppImage deb",
+    "dist:win": "electron-builder --win nsis"
   },
   "dependencies": {
     "node-pty": "^1.1.0-beta1",
@@ -52,6 +53,25 @@
       "icon": "build/icon.png",
       "synopsis": "Console desktop per cluster Kubernetes",
       "maintainer": "Federico Gemmo <Fedege98@users.noreply.github.com>"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "KubeDesk-Setup-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "KubeDesk"
     }
   },
   "author": {

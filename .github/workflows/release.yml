@@ -23,6 +23,8 @@ jobs:
             target: --mac dmg
           - os: ubuntu-latest     # Linux x64
             target: --linux AppImage deb
+          - os: windows-latest    # Windows x64 (richiede WSL2 sul PC di chi la usa)
+            target: --win nsis
     runs-on: ${{ matrix.os }}
     env:
       # Firma e notarizzazione Apple: attive solo se nel repository ci sono i segreti (vedi README)
@@ -58,6 +60,7 @@ jobs:
             dist/*.dmg
             dist/*.AppImage
             dist/*.deb
+            dist/*.exe
 
   release:
     needs: build
@@ -75,5 +78,7 @@ jobs:
           body: |
             **macOS**: `KubeDesk-arm64.dmg` per i Mac con chip Apple, `KubeDesk-x64.dmg` per i Mac Intel.
             App non firmata: al primo avvio tasto destro → Apri. Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
+
+            **Windows**: `KubeDesk-Setup-x64.exe`. Richiede WSL2 con una distribuzione Linux (es. Ubuntu) e le CLI installate dentro WSL. App non firmata: se compare "Windows ha protetto il PC", scegli Ulteriori informazioni → Esegui comunque.
 
             **Linux**: `KubeDesk-x64.AppImage` (rendilo eseguibile con `chmod +x` e avvialo) oppure `KubeDesk-x64.deb` (`sudo apt install ./KubeDesk-x64.deb`).

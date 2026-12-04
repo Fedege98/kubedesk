@@ -48,25 +48,51 @@ function createWindow() {
   win.on('closed', () => { killAll(); win = null; });
 }
 
+/* ---------- Windows: tutto gira dentro WSL2 ---------- */
+// Su Windows ogni comando, processo, terminale e file passa da WSL2: l'app si comporta come la versione Linux.
+const IS_WIN = process.platform === 'win32';
+const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const wslDistroArgs = () => { const d = String(readCfg().wslDistro || '').trim(); return d ? ['-d', d] : []; };
+// Il comando arriva a WSL in una variabile d'ambiente (condivisa con WSLENV), così non passa dalle regole di quoting di Windows
+function launch(command, extraEnv) {
+  if (!IS_WIN) return { file: '/bin/sh', args: ['-c', command], env: { ...process.env, ...(extraEnv || {}) } };
+  const exports = Object.entries(extraEnv || {}).map(([k, v]) => `export ${k}=${shq(v)}; `).join('');
+  return {
+    file: 'wsl.exe', args: [...wslDistroArgs(), '--cd', '~', '-e', 'sh', '-c', 'eval "$KD_CMD"'],
+    env: { ...process.env, KD_CMD: exports + command, WSLENV: [process.env.WSLENV, 'KD_CMD/u'].filter(Boolean).join(':') },
+  };
+}
+const toInput = d => (d == null ? null : d instanceof Uint8Array ? Buffer.from(d) : String(d));
+
 /* ---------- comandi ---------- */
-ipcMain.handle('exec', (e, command, o = {}) => new Promise(resolve => {
-  const child = cp.spawn('/bin/sh', ['-c', command], { cwd: o.cwd ? expand(o.cwd) : HOME, env: { ...process.env, ...(o.env || {}) } });
-  const MAX = 32 * 1024 * 1024;
-  let out = '', err = '', truncated = false, done = false;
-  child.stdout.on('data', d => { if (out.length < MAX) out += d; else truncated = true; });
-  child.stderr.on('data', d => { if (err.length < MAX) err += d; else truncated = true; });
-  const timer = o.timeout ? setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, o.timeout) : null;
-  const finish = r => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(r); };
-  child.on('error', x => finish({ stdout: out, stderr: err + x.message, code: -1, signal: null, truncated }));
-  child.on('close', (code, signal) => finish({ stdout: out, stderr: err, code, signal, truncated }));
-  child.stdin.on('error', () => {});
-  if (o.input != null) child.stdin.end(String(o.input)); else child.stdin.end();
-}));
+function runCmd(command, o = {}) {
+  return new Promise(resolve => {
+    const l = launch(command, o.env);
+    const child = cp.spawn(l.file, l.args, { cwd: IS_WIN ? undefined : (o.cwd ? expand(o.cwd) : HOME), env: l.env, windowsHide: true });
+    const MAX = 32 * 1024 * 1024;
+    let out = '', err = '', truncated = false, done = false;
+    child.stdout.on('data', d => { if (out.length < MAX) out += d; else truncated = true; });
+    child.stderr.on('data', d => { if (err.length < MAX) err += d; else truncated = true; });
+    const timer = o.timeout ? setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, o.timeout) : null;
+    const finish = r => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(r); };
+    child.on('error', x => finish({ stdout: out, stderr: err + (IS_WIN && x.code === 'ENOENT' ? 'WSL non trovato (wsl.exe)' : x.message), code: -1, signal: null, truncated }));
+    child.on('close', (code, signal) => finish({ stdout: out, stderr: err, code, signal, truncated }));
+    child.stdin.on('error', () => {});
+    const input = toInput(o.input);
+    if (input != null) child.stdin.end(input); else child.stdin.end();
+  });
+}
+ipcMain.handle('exec', (e, command, o = {}) => runCmd(command, o));
 
 ipcMain.on('spawn', (e, id, command, args, o = {}) => {
   let child;
   try {
-    child = cp.spawn(command, args || [], { shell: o.shell ? '/bin/sh' : false, cwd: o.cwd ? expand(o.cwd) : HOME, env: { ...process.env, ...(o.env || {}) } });
+    if (IS_WIN) {
+      const l = launch(o.shell ? [command, ...(args || []).map(shq)].join(' ') : [command, ...(args || [])].map(shq).join(' '), o.env);
+      child = cp.spawn(l.file, l.args, { env: l.env, windowsHide: true });
+    } else {
+      child = cp.spawn(command, args || [], { shell: o.shell ? '/bin/sh' : false, cwd: o.cwd ? expand(o.cwd) : HOME, env: { ...process.env, ...(o.env || {}) } });
+    }
   } catch (x) { send('proc', { id, type: 'error', message: x.message }); return; }
   procs.set(id, child);
   send('proc', { id, type: 'pid', pid: child.pid });
@@ -77,17 +103,23 @@ ipcMain.on('spawn', (e, id, command, args, o = {}) => {
   child.on('close', (code, signal) => { procs.delete(id); send('proc', { id, type: 'exit', code, signal }); });
 });
 ipcMain.handle('proc-kill', (e, id, sig) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: processo già terminato'); p.kill(sig || 'SIGTERM'); });
-ipcMain.handle('proc-stdin', (e, id, data) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: processo già terminato'); p.stdin.write(data); });
+ipcMain.handle('proc-stdin', (e, id, data) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: processo già terminato'); p.stdin.write(toInput(data)); });
 ipcMain.handle('proc-stdin-end', (e, id) => { const p = procs.get(id); if (p) p.stdin.end(); });
 
 /* ---------- terminale ---------- */
 ipcMain.on('pty-spawn', (e, id, file, args, o = {}) => {
   if (!pty) { send('pty', { id, type: 'error', message: 'ENOSYS: node-pty non disponibile' }); return; }
   try {
-    const p = pty.spawn(file || process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'), (args && args.length) ? args : (file ? [] : ['-l']), {
-      name: 'xterm-256color', cols: o.cols || 100, rows: o.rows || 30, cwd: o.cwd ? expand(o.cwd) : HOME,
-      env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(o.env || {}) },
-    });
+    let p;
+    const base = { name: 'xterm-256color', cols: o.cols || 100, rows: o.rows || 30 };
+    if (IS_WIN) {
+      const l = launch(file ? [file, ...(args || [])].map(shq).join(' ') : 'exec "${SHELL:-/bin/bash}" -l', o.env);
+      p = pty.spawn(l.file, l.args, { ...base, env: l.env });
+    } else {
+      p = pty.spawn(file || process.env.SHELL || (process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash'), (args && args.length) ? args : (file ? [] : ['-l']), {
+        ...base, cwd: o.cwd ? expand(o.cwd) : HOME, env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...(o.env || {}) },
+      });
+    }
     ptys.set(id, p);
     send('pty', { id, type: 'pid', pid: p.pid });
     p.onData(d => send('pty', { id, type: 'data', data: d }));
@@ -115,12 +147,44 @@ const FS = {
   copyFile: (a, b) => fsp.copyFile(expand(a), expand(b)),
   realpath: p => fsp.realpath(expand(p)),
 };
-ipcMain.handle('fs', async (e, method, ...args) => { if (!FS[method]) throw new Error('EINVAL: ' + method); try { return await FS[method](...args); } catch (x) { fail(x); } });
+// Su Windows i file stanno nel filesystem di WSL (stessa home dei comandi), letti e scritti con comandi di shell
+const wp = p => { p = String(p); return p === '~' ? '"$HOME"' : p.startsWith('~/') ? '"$HOME"/' + shq(p.slice(2)) : p.startsWith('/') ? shq(p) : '"$HOME"/' + shq(p); };
+async function wsh(cmd, input) {
+  const r = await runCmd(cmd, { input, timeout: 60000 });
+  if (r.code !== 0) { const e = new Error(r.stderr.trim() || 'exit ' + r.code); e.code = /No such file/i.test(r.stderr) ? 'ENOENT' : /Permission denied/i.test(r.stderr) ? 'EACCES' : /Is a directory/i.test(r.stderr) ? 'EISDIR' : 'EIO'; throw e; }
+  return r.stdout;
+}
+const WFS = {
+  readFile: async (p, enc) => { const out = await wsh('cat -- ' + wp(p)); return enc ? out : new Uint8Array(Buffer.from(out)); },
+  writeFile: (p, d) => wsh('cat > ' + wp(p), d ?? '').then(() => {}),
+  appendFile: (p, d) => wsh('cat >> ' + wp(p), d ?? '').then(() => {}),
+  exists: p => runCmd('test -e ' + wp(p), { timeout: 30000 }).then(r => r.code === 0),
+  mkdir: (p, o) => wsh('mkdir ' + (o && o.recursive ? '-p ' : '') + '-- ' + wp(p)).then(() => {}),
+  rm: (p, o) => wsh('rm ' + (o && o.recursive ? '-r ' : '') + (o && o.force ? '-f ' : '') + '-- ' + wp(p)).then(() => {}),
+  rename: (a, b) => wsh('mv -- ' + wp(a) + ' ' + wp(b)).then(() => {}),
+  copyFile: (a, b) => wsh('cp -- ' + wp(a) + ' ' + wp(b)).then(() => {}),
+};
+ipcMain.handle('fs', async (e, method, ...args) => {
+  const impl = IS_WIN ? WFS : FS;
+  if (!impl[method]) throw new Error((IS_WIN ? 'ENOSYS: ' : 'EINVAL: ') + method);
+  try { return await impl[method](...args); } catch (x) { fail(x); }
+});
 
-ipcMain.handle('os', (e, m) => {
-  const info = { platform: process.platform, arch: process.arch, release: os.release(), hostname: os.hostname(), homedir: HOME, tmpdir: os.tmpdir(), username: os.userInfo().username, cpus: os.cpus().length, totalmem: os.totalmem(), uptime: os.uptime() };
+let wslHome = null;
+ipcMain.handle('os', async (e, m) => {
+  if (IS_WIN && !wslHome && (m === 'homedir' || m === 'info')) { const r = await runCmd('printf %s "$HOME"', { timeout: 30000 }); wslHome = r.code === 0 ? r.stdout.trim() : '/root'; }
+  const info = { platform: IS_WIN ? 'linux' : process.platform, arch: process.arch, release: os.release(), hostname: os.hostname(), homedir: IS_WIN ? wslHome : HOME, tmpdir: IS_WIN ? '/tmp' : os.tmpdir(), username: os.userInfo().username, cpus: os.cpus().length, totalmem: os.totalmem(), uptime: os.uptime() };
   return m === 'info' ? info : info[m];
 });
+// Stato di WSL2 (solo Windows): presente, versione 2, distribuzione, kubectl installato
+ipcMain.handle('wsl-status', async () => {
+  if (!IS_WIN) return { ok: true, native: true };
+  const r = await runCmd('uname -r; echo "${WSL_DISTRO_NAME:-}"; command -v kubectl || true', { timeout: 30000 });
+  if (r.code !== 0) return { ok: false, error: (r.stderr || '').replace(/\0/g, '').trim() || 'WSL non risponde' };
+  const [kernel = '', distro = '', kubectl = ''] = r.stdout.split('\n').map(s => s.trim());
+  return { ok: true, wsl2: /WSL2/i.test(kernel), kernel, distro, kubectl, distroSetting: readCfg().wslDistro || '' };
+});
+ipcMain.handle('wsl-set-distro', (e, d) => { const c = readCfg(); c.wslDistro = String(d || '').trim(); writeCfg(c); wslHome = null; return true; });
 ipcMain.handle('shell', async (e, m, p) => {
   if (m === 'openPath') { const r = await shell.openPath(expand(p)); if (r) throw new Error('EIO: ' + r); return; }
   if (m === 'showItemInFolder') return shell.showItemInFolder(expand(p));

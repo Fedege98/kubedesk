@@ -90,7 +90,7 @@ const DESKTOP = {
   fs: fsApi,
   childProcess: { exec: (c, o) => inv('exec', c, o || {}), spawn: spawnProc },
   pty: { spawn: spawnPty },
-  os: Object.assign({ platform: async () => process.platform, arch: async () => process.arch, info: () => inv('os', 'info') },
+  os: Object.assign({ platform: async () => (process.platform === 'win32' ? 'linux' : process.platform), arch: async () => process.arch, info: () => inv('os', 'info') },
     Object.fromEntries(['release', 'hostname', 'homedir', 'tmpdir', 'username', 'cpus', 'totalmem', 'uptime'].map(m => [m, () => inv('os', m)]))),
   shell: { openPath: p => inv('shell', 'openPath', p), showItemInFolder: p => inv('shell', 'showItemInFolder', p), trashItem: p => inv('shell', 'trashItem', p) },
   notification: { show: o => inv('notify', o && o.body) },
@@ -169,4 +169,5 @@ sample.json = async (input, opts) => {
 };
 
 window.claude = { use: async name => (name === 'desktop' ? DESKTOP : name === 'sample' ? sample : null) };
-window.kubedeskElectron = { getConfig: () => inv('cfg-get'), setConfig: c => inv('cfg-set', c), checkUpdate: () => inv('update-check'), ollamaModels: u => inv('ollama-models', u) };
+window.kubedeskElectron = { getConfig: () => inv('cfg-get'), setConfig: c => inv('cfg-set', c), checkUpdate: () => inv('update-check'), ollamaModels: u => inv('ollama-models', u),
+  wsl: process.platform === 'win32', wslStatus: () => inv('wsl-status'), setWslDistro: d => inv('wsl-set-distro', d) };

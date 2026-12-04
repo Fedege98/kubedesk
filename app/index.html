@@ -1038,15 +1038,16 @@ V.yaml = { label: 'Importa YAML', group: 'App', draft: '',
       } };
   } };
 const CLIS = [
-  ['kubectl', 'kubectl', 'Kubernetes', 'brew install kubectl'],
-  ['helm', 'helm', 'Helm', 'brew install helm'],
-  ['kind', 'kind', 'kind', 'brew install kind'],
-  ['aws', 'aws', 'EKS', 'brew install awscli'],
-  ['az', 'az', 'AKS', 'brew install azure-cli'],
-  ['kubelogin', 'kubelogin', 'AKS (Entra ID)', 'brew install Azure/kubelogin/kubelogin'],
-  ['gcloud', 'gcloud', 'GKE', 'brew install --cask gcloud-cli'],
-  ['gke-gcloud-auth-plugin', 'gke-gcloud-auth-plugin', 'GKE', 'gcloud components install gke-gcloud-auth-plugin --quiet'],
+  ['kubectl', 'kubectl', 'Kubernetes', 'brew install kubectl', 'https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/'],
+  ['helm', 'helm', 'Helm', 'brew install helm', 'https://helm.sh/docs/intro/install/'],
+  ['kind', 'kind', 'kind', 'brew install kind', 'https://kind.sigs.k8s.io/docs/user/quick-start/#installation'],
+  ['aws', 'aws', 'EKS', 'brew install awscli', 'https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html'],
+  ['az', 'az', 'AKS', 'brew install azure-cli', 'https://learn.microsoft.com/cli/azure/install-azure-cli-linux'],
+  ['kubelogin', 'kubelogin', 'AKS (Entra ID)', 'brew install Azure/kubelogin/kubelogin', 'https://azure.github.io/kubelogin/install.html'],
+  ['gcloud', 'gcloud', 'GKE', 'brew install --cask gcloud-cli', 'https://cloud.google.com/sdk/docs/install'],
+  ['gke-gcloud-auth-plugin', 'gke-gcloud-auth-plugin', 'GKE', 'gcloud components install gke-gcloud-auth-plugin --quiet', 'https://cloud.google.com/kubernetes-engine/docs/how-to/cluster-access-for-kubectl'],
 ];
+let IS_LINUX = false;
 let BREW_DIRS = ['/opt/homebrew/bin', '/usr/local/bin'];
 async function rawExec(script, timeout = 30000) { try { return await D.childProcess.exec(script, { timeout }); } catch (e) { return { code: -1, stdout: '', stderr: e.message }; } }
 async function checkClis() {
@@ -1088,7 +1089,7 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
     });
     v.innerHTML = `<div class="vh"><h2>Cluster, kind e CLI</h2><span class="grow"></span><button id="reCheck">Ricontrolla</button></div>
       <div class="sec" style="margin-top:0">CLI usate dall'app</div>
-      <p class="hint" style="margin-bottom:8px">L'app cerca i programmi in ${BREW_DIRS.join(' e ')}. Se una CLI è installata altrove, "Collega" crea un link in ${esc(c?.bindir || BREW_DIRS[0])}. "Installa" apre un terminale con il comando Homebrew, così vedi l'avanzamento e puoi rispondere a eventuali richieste.</p>
+      <p class="hint" style="margin-bottom:8px">L'app cerca i programmi in ${BREW_DIRS.join(' e ')}. Se una CLI è installata altrove, "Collega" crea un link in ${esc(c?.bindir || BREW_DIRS[0])}. "Installa" apre un terminale con il comando di installazione${IS_LINUX ? ' (Homebrew se presente, altrimenti il link alla guida ufficiale)' : ' Homebrew'}, così vedi l'avanzamento e puoi rispondere a eventuali richieste.${window.kubedeskElectron?.wsl ? ' <b>Su Windows le CLI vanno installate dentro WSL.</b>' : ''}</p>
       ${table([{ l: 'CLI' }, { l: 'Serve per' }, { l: 'Stato' }, { l: '' }], cliRows, '')}
       <div class="sec">Aggiungi un cluster managed</div>
       <p class="hint" style="margin-bottom:8px">Il comando parte nel terminale integrato: se serve il login (aws sso login, az login, gcloud auth login) lo fai lì. Al termine premi "Ricarica contesti".</p>
@@ -1098,6 +1099,9 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
         <div class="card"><h3>GKE</h3><p>gcloud container clusters get-credentials</p><div style="display:flex;flex-direction:column;gap:8px"><input type="text" id="gkeName" placeholder="nome cluster"><input type="text" id="gkeLoc" placeholder="regione o zona, es. europe-west8"><input type="text" id="gkeProj" placeholder="progetto"><button class="pri" id="gkeAdd">Aggiungi</button></div></div>
       </div>
       <div class="row" style="margin-bottom:6px"><button id="ctxReload">Ricarica contesti</button></div>
+      ${window.kubedeskElectron?.wsl ? `<div class="sec">WSL</div>
+      <div class="card" style="margin-bottom:6px"><h3>Distribuzione WSL</h3><p>Su Windows tutti i comandi e il terminale girano dentro WSL2${st.wsl?.distro ? `, ora nella distribuzione <b>${esc(st.wsl.distro)}</b>` : ''}${st.wsl && !st.wsl.wsl2 ? ' (<b>versione 1: serve WSL2</b>)' : ''}. Lascia vuoto per usare quella predefinita.</p>
+        <div class="row"><input type="text" id="wslDistro" placeholder="predefinita (es. Ubuntu)" value="${esc(st.wsl?.distroSetting || '')}"><button id="wslSave">Usa</button></div></div>` : ''}
       <div class="sec">Sicurezza</div>
       <div class="cols" style="margin-bottom:6px">
         <div class="card"><h3>Contesti di produzione</h3><p>Un contesto di produzione ha la barra arancio e ogni modifica chiede di scrivere il nome del contesto. Riconosciuti dal nome con questa espressione regolare:</p>
@@ -1129,6 +1133,7 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
       if (t.id === 'ctxReload') { await loadContexts(); return log('Contesti ricaricati.', 'ok'); }
       if (t.id === 'prodPatSave') { const v = $('#prodPat').value.trim(); try { new RegExp(v, 'i'); } catch { return log('Espressione regolare non valida.', 'err'); } save('prodPattern', v); applySafetyUi(); this.render(); return log('Regola dei contesti di produzione salvata.', 'ok'); }
       if (t.id === 'openAudit') return go('audit');
+      if (t.id === 'wslSave') { await window.kubedeskElectron.setWslDistro($('#wslDistro').value.trim()); log('Distribuzione WSL salvata: riavvio dell\'interfaccia…', 'ok'); return setTimeout(() => location.reload(), 600); }
       if (t.dataset.link) {
         const bin = t.dataset.link, src = this.cli.tools[bin].shell, dst = this.cli.bindir;
         if (!dst) return log('Nessuna cartella ' + BREW_DIRS.join(' o ') + ' trovata.', 'err');
@@ -1138,6 +1143,11 @@ V.settings = { label: 'Cluster, kind e CLI', group: 'Impostazioni', kind: null, 
       }
       if (t.dataset.inst) {
         const c = CLIS.find(x => x[0] === t.dataset.inst); let cmd = c[3];
+        if (IS_LINUX && c[3].startsWith('brew ')) {
+          // Linux e WSL: Homebrew se c'è, altrimenti la guida ufficiale (con apt, snap o lo script del progetto)
+          const how = `echo "Homebrew non è installato: installa ${c[1]} seguendo la guida ufficiale:"; echo "${c[4]}"`;
+          return runInTerminal(c[3].includes('--cask') ? how : `if command -v brew >/dev/null 2>&1; then ${cmd} && echo "Fatto: torna in Impostazioni e premi Ricontrolla"; else ${how}; fi`);
+        }
         if (c[0] === 'gke-gcloud-auth-plugin') cmd += ` && ln -sf "$(gcloud info --format='value(installation.sdk_root)')/bin/gke-gcloud-auth-plugin" ${q((this.cli?.bindir || BREW_DIRS[0]) + '/gke-gcloud-auth-plugin')} && echo "Fatto: torna in Impostazioni e premi Ricontrolla"`;
         else cmd += ' && echo "Fatto: torna in Impostazioni e premi Ricontrolla"';
         return runInTerminal(cmd);
@@ -1892,13 +1902,31 @@ function gate(title, text, btn, fn) {
   $('#gateTitle').textContent = title; $('#gateText').textContent = text;
   const b = $('#gateBtn'); b.hidden = !btn; if (btn) { b.textContent = btn; b.onclick = fn; }
 }
+function wslGate(w) {
+  $('#app').hidden = true; $('header').hidden = true; con.hidden = true; $('#gate').hidden = false;
+  $('#gateTitle').textContent = 'Serve WSL2';
+  const t = $('#gateText'); t.replaceChildren(
+    el('span', { textContent: 'Su Windows KubeDesk esegue kubectl, helm, kind e il terminale dentro WSL2, il Linux integrato in Windows. Non risulta installato o non risponde.' }),
+    el('br'), el('br'), el('span', { textContent: 'Per installarlo apri PowerShell come amministratore, esegui il comando qui sotto e riavvia il computer:' }),
+    el('pre', { textContent: 'wsl --install', style: 'margin:8px 0;padding:8px 10px;background:#0c0d0f;color:#e9eaec;border-radius:8px' }),
+    el('span', { textContent: 'Poi apri Ubuntu dal menu Start una volta per creare l\'utente, e installa kubectl al suo interno.' }),
+    ...(w.error ? [el('br'), el('br'), el('span', { className: 'hint', textContent: 'Dettaglio: ' + w.error })] : []));
+  const b = $('#gateBtn'); b.hidden = false; b.textContent = 'Riprova'; b.onclick = () => location.reload();
+}
 async function start() {
   $('#gate').hidden = true; $('header').hidden = false; $('#app').hidden = false; con.hidden = load('con') !== '1'; st.started = true;
   buildNav();
-  if ((await D.os.platform().catch(() => '')) === 'linux') BREW_DIRS = ['/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin', '/snap/bin'];
+  if ((await D.os.platform().catch(() => '')) === 'linux') { IS_LINUX = true; BREW_DIRS = ['/usr/local/bin', '/usr/bin', '/home/linuxbrew/.linuxbrew/bin', '/snap/bin']; }
+  if (window.kubedeskElectron?.wsl) {
+    // Windows: l'app lavora dentro WSL2, che deve essere installato e funzionante
+    const w = await window.kubedeskElectron.wslStatus().catch(e => ({ ok: false, error: e.message }));
+    st.wsl = w;
+    if (!w.ok) return wslGate(w);
+    if (!w.wsl2) { log(`La distribuzione WSL "${w.distro}" usa WSL1: KubeDesk richiede WSL2. In PowerShell: wsl --set-version ${w.distro} 2`, 'err'); con.hidden = false; }
+  }
   setStatus('connessione…', true);
   const v = await sh(['kubectl', 'version', '--client', '-o', 'json'], { quiet: 'auto' });
-  if (v.code !== 0) { log('kubectl non trovato. Installalo (brew install kubectl) e premi Aggiorna.', 'err'); con.hidden = false; }
+  if (v.code !== 0) { log(window.kubedeskElectron?.wsl ? 'kubectl non trovato dentro WSL: installalo nella distribuzione Linux (Impostazioni → Cluster, kind e CLI) e premi Aggiorna.' : 'kubectl non trovato. Installalo (brew install kubectl) e premi Aggiorna.', 'err'); con.hidden = false; }
   await loadContexts();
   S = await claude.use('sample').catch(() => null);
   checkUpdate();

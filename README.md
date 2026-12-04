@@ -2,7 +2,7 @@
 
 <h1 align="center">KubeDesk</h1>
 
-<p align="center">Console desktop per macOS e Linux per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
+<p align="center">Console desktop per macOS, Linux e Windows (con WSL2) per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
 
 <p align="center">
   <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-arm64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Apple_Silicon-111214?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac con chip Apple"></a>
@@ -10,6 +10,7 @@
   <br>
   <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.AppImage"><img src="https://img.shields.io/badge/Scarica_per_Linux-AppImage-ff4f00?style=for-the-badge&logo=linux&logoColor=white" alt="Scarica per Linux (AppImage)"></a>
   <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.deb"><img src="https://img.shields.io/badge/Scarica_per_Linux-.deb-ff4f00?style=for-the-badge&logo=debian&logoColor=white" alt="Scarica per Linux (.deb)"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-Setup-x64.exe"><img src="https://img.shields.io/badge/Scarica_per_Windows-WSL2-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Scarica per Windows (richiede WSL2)"></a>
 </p>
 
 <p align="center">
@@ -41,6 +42,20 @@ Per una versione precedente: `https://github.com/Fedege98/kubedesk/releases/down
   ```
 
 Su Linux l'app cerca le CLI in `/usr/local/bin`, `/usr/bin`, `/home/linuxbrew/.linuxbrew/bin` e `/snap/bin`.
+
+### Windows (con WSL2)
+
+Su Windows KubeDesk esegue kubectl, helm, kind e il terminale **dentro WSL2**, il Linux integrato in Windows.
+
+1. Se non hai WSL2: apri PowerShell come amministratore, esegui `wsl --install` e riavvia. Poi apri **Ubuntu** dal
+   menu Start una volta per creare l'utente.
+2. Dentro WSL installa le CLI che ti servono (almeno `kubectl`) e metti il kubeconfig in `~/.kube/config` di WSL.
+   Per i cluster kind serve Docker: Docker Desktop con l'integrazione WSL attiva, oppure Docker installato in WSL.
+3. Scarica ed esegui `KubeDesk-Setup-x64.exe`. L'app non è firmata: se compare "Windows ha protetto il PC",
+   scegli *Ulteriori informazioni* → *Esegui comunque*.
+
+Se hai più distribuzioni WSL, scegli quella da usare in *Impostazioni → Cluster, kind e CLI → WSL*.
+I port-forward restano raggiungibili da Windows su `localhost`, grazie all'inoltro delle porte di WSL2.
 
 ## Cosa fa
 
@@ -113,6 +128,9 @@ aggiungi `--platform linux/amd64` (più lento, perché emulato).
 
 Senza Docker, su una macchina Linux: `npm install && npm run dist:linux`.
 
+Per Windows, su un PC Windows con Node.js, Python 3.11 e gli strumenti di compilazione di Visual Studio:
+`npm install && npm run dist:win` (l'installer esce in `dist/KubeDesk-Setup-x64.exe`).
+
 ## Chat e modelli AI
 
 Nell'app desktop, dalla chat premi **Modello AI** e scegli:
@@ -128,7 +146,7 @@ Prima di inviare qualcosa al modello, l'app oscura password, token, chiavi priva
 ## Pubblicarla su GitHub
 
 Il workflow `.github/workflows/release.yml` compila su GitHub il `.dmg` per Mac Apple Silicon (`macos-15`)
-e Intel (`macos-15-intel`) e l'AppImage e il `.deb` per Linux (`ubuntu-latest`), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
+e Intel (`macos-15-intel`), l'AppImage e il `.deb` per Linux (`ubuntu-latest`) e l'installer per Windows (`windows-latest`), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
 I file hanno nomi fissi (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), così i pulsanti in cima a questo README
 scaricano sempre l'ultima versione.
 
