@@ -23,7 +23,7 @@ jobs:
             target: --mac dmg
           - os: ubuntu-latest     # Linux x64
             target: --linux AppImage deb
-          - os: windows-latest    # Windows x64 (richiede WSL2 sul PC di chi la usa)
+          - os: windows-2022      # Windows x64 (richiede WSL2 sul PC di chi la usa). Non windows-latest: ha Visual Studio 2026, che il node-gyp usato per compilare il terminale non riconosce
             target: --win nsis
     runs-on: ${{ matrix.os }}
     env:

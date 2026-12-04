@@ -146,7 +146,7 @@ Prima di inviare qualcosa al modello, l'app oscura password, token, chiavi priva
 ## Pubblicarla su GitHub
 
 Il workflow `.github/workflows/release.yml` compila su GitHub il `.dmg` per Mac Apple Silicon (`macos-15`)
-e Intel (`macos-15-intel`), l'AppImage e il `.deb` per Linux (`ubuntu-latest`) e l'installer per Windows (`windows-latest`), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
+e Intel (`macos-15-intel`), l'AppImage e il `.deb` per Linux (`ubuntu-latest`) e l'installer per Windows (`windows-2022`, perché il runner `windows-latest` ha Visual Studio 2026 e il node-gyp attuale non lo riconosce), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
 I file hanno nomi fissi (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), così i pulsanti in cima a questo README
 scaricano sempre l'ultima versione.
 
