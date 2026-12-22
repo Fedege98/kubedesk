@@ -875,7 +875,7 @@ V.overview = { label: 'Overview', group: 'Cluster', auto: true, first: true,
   } };
 
 /* ================= Helm: release ================= */
-V.helm = { label: 'Release Helm', group: 'App', auto: true, items: [],
+V.helm = { label: 'Helm releases', group: 'App', auto: true, items: [],
   async load(mode) {
     const r = await helm(['list', '-o', 'json', ...(st.ns === '*' ? ['-A'] : ['-n', st.ns])], { quiet: mode === 'auto' ? 'auto' : true });
     this.items = json(r, []); this.err = r.code !== 0 ? (r.stderr || 'Error').trim() : '';
@@ -940,7 +940,7 @@ V.catalog = { label: 'Helm catalog', group: 'App', repos: [], results: [], term:
   renderResults() {
     const out = $('#catRes'); if (!out) return;
     const list = this.results.slice(0, 300);
-    out.innerHTML = `<p class="hint" style="margin-bottom:8px">${this.results.length} chart${this.results.length > 300 ? ', showing the first 300' : ''}</p>` +
+    out.innerHTML = `<p class="hint" style="margin-bottom:8px">${this.results.length} chart${this.results.length === 1 ? "" : "s"}${this.results.length > 300 ? ', showing the first 300' : ''}</p>` +
       table([{ l: 'Chart' }, { l: 'Version', n: 1 }, { l: 'App', n: 1 }, { l: 'Description' }, { l: '' }],
         list.map((c, i) => `<tr><td class="m">${esc(c.name)}</td>${cell(c.version, 'n m')}${cell(c.app_version, 'n m')}${cell(c.description, 'w')}<td class="act"><button class="sm pri" data-c="${i}">Install</button></td></tr>`),
         this.repos.length ? 'No charts found' : 'Add a repository to see its charts');

@@ -75,17 +75,69 @@ Port-forwards stay reachable from Windows on `localhost`, thanks to WSL2 port fo
 - **Cloud:** guided setup of EKS, AKS and GKE clusters and installation of the CLIs.
 - Built-in tabbed **terminal**, and a notice when a new version is out.
 
-## Chat and AI models
+## User guide
 
-In the desktop app, press **AI model** in the chat and choose:
+### 1. Connect a cluster
+
+KubeDesk reads your kubeconfig (`~/.kube/config` by default). Pick the cluster in **Context** and the namespace
+in **Namespace** at the top; **connected** confirms the cluster is reachable.
+
+To add clusters or tools, open **Settings → Clusters, kind and CLI**:
+
+- **CLIs used by the app**: shows which CLIs are installed and installs the missing ones.
+- **Add a managed cluster**: fill in the EKS, AKS or GKE fields and press **Add**, then **Reload contexts**.
+- **Kubeconfig**: point to another kubeconfig file.
+- **kind clusters**: create a local cluster, optionally with a local registry and metrics-server.
+
+![Settings: managed clusters, safety, kubeconfig and kind](docs/screenshots/settings.png)
+
+### 2. Overview
+
+**Overview** shows nodes, pods, deployments, namespaces and Helm releases at a glance, with CPU and memory per node,
+pods with problems (with a **Diagnose** button) and the latest warnings (with an **Explain** button).
+
+![Overview](docs/screenshots/overview.png)
+
+### 3. Browse and manage resources
+
+Pick a resource type in the sidebar (Pod, Deployment, Service, ConfigMap…). Tables marked **live** update by
+themselves. Use **Actions** on a row for logs, shell, port-forward, YAML editing, describe, restart, scale or delete.
+Logs let you pick the container and show the previous container's logs.
+
+![Pod logs](docs/screenshots/pod-logs.png)
+
+### 4. Install apps with Helm
+
+**Helm catalog** lists your repositories and lets you add new ones (with shortcuts such as ingress-nginx and argo).
+Search for a chart and press **Install**. **Helm releases** shows installed releases, with values, upgrade,
+history and rollback.
+
+![Helm catalog](docs/screenshots/helm-catalog.png)
+
+### 5. Chat with the AI
+
+Press **Claude** at the top to open the chat. It reads the selected cluster in read-only mode and proposes changes
+as commands you confirm with **Run**.
+
+In the desktop app, press **AI model** in the chat to choose the model:
 
 - **Claude (Anthropic API):** paste an API key created at platform.claude.com → Settings → API keys. The key
   stays on the computer only, encrypted; requests are billed to whoever uses it.
 - **Local model (Ollama):** with [Ollama](https://ollama.com) running, choose an installed model. Cluster data
   never leaves the computer. The model must support tool calling.
 
-Before sending anything to the model, the app redacts passwords, tokens, private keys and credentials in URLs
-(can be turned off in *Settings → Safety*). The chat never reads the contents of Secrets.
+![Chat settings](docs/screenshots/chat-settings.png)
+
+Before sending anything to the model, the app redacts passwords, tokens, private keys and credentials in URLs.
+The chat never reads the contents of Secrets.
+
+### 6. Work safely
+
+- **Read-only / Changes allowed** (button at the top): in read-only mode every command that changes the selected
+  context is blocked, including the ones the AI proposes.
+- **Production contexts**: contexts whose name matches `prod|prd|production|live` (editable in
+  **Settings → Clusters, kind and CLI → Safety**) get an orange bar, and every change asks you to type the context name.
+- **Audit log**: every change that runs is recorded in `~/.kubedesk/audit.log` and shown in **Tools → Audit log**.
 
 ## Building from source
 
