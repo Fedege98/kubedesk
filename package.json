@@ -2,7 +2,7 @@
   "name": "kubedesk",
   "productName": "KubeDesk",
   "version": "1.3.0",
-  "description": "Console desktop per cluster Kubernetes: risorse, Helm, terminale, port-forward, monitoraggio e chat con Claude",
+  "description": "Desktop console for Kubernetes clusters: resources, Helm, terminal, port-forward, monitoring and chat with Claude",
   "main": "main.js",
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
@@ -51,7 +51,7 @@
       ],
       "category": "Development",
       "icon": "build/icon.png",
-      "synopsis": "Console desktop per cluster Kubernetes",
+      "synopsis": "Desktop console for Kubernetes clusters",
       "maintainer": "Federico Gemmo <Fedege98@users.noreply.github.com>"
     },
     "win": {

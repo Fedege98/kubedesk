@@ -1,6 +1,6 @@
-// KubeDesk - ponte tra la pagina e il processo principale.
-// Espone window.claude.use("desktop" | "sample") con la stessa forma che la pagina usa dentro Claude,
-// così app/index.html funziona identica nei due ambienti.
+// KubeDesk - bridge between the page and the main process.
+// Exposes window.claude.use("desktop" | "sample") with the same shape the page uses inside Claude,
+// so app/index.html works the same in both environments.
 const { ipcRenderer } = require('electron');
 
 const inv = async (ch, ...a) => {
@@ -120,7 +120,7 @@ function mergeTurns(list) {
 }
 async function sample(input, opts = {}) {
   const cfg = await inv('cfg-get');
-  if (!cfg.hasKey) throw { code: 'not_granted', message: 'Chiave API Anthropic non impostata: premi "Modello AI" nella chat.' };
+  if (!cfg.hasKey) throw { code: 'not_granted', message: 'Anthropic API key not set: press "AI model" in the chat.' };
   let messages = mergeTurns(typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(m => ({ role: m.role, content: String(m.content) })));
   const tools = opts.tools || [];
   const toolDefs = tools.map(t => ({ name: t.name, description: t.description, input_schema: t.inputSchema || { type: 'object', properties: {} } }));
@@ -146,7 +146,7 @@ async function sample(input, opts = {}) {
       const results = await Promise.all(uses.map(async u => {
         const t = tools.find(x => x.name === u.name);
         try {
-          if (!t) throw new Error('Strumento sconosciuto: ' + u.name);
+          if (!t) throw new Error('Unknown tool: ' + u.name);
           const out = await t.execute(u.input || {}, { signal: signal || new AbortController().signal });
           return { type: 'tool_result', tool_use_id: u.id, content: (typeof out === 'string' ? out : JSON.stringify(out)).slice(0, 32000) };
         } catch (e) {
@@ -156,16 +156,16 @@ async function sample(input, opts = {}) {
       messages.push({ role: 'user', content: results });
       continue;
     }
-    if (!full.trim()) throw { code: 'empty_completion', message: 'Nessuna risposta.' };
+    if (!full.trim()) throw { code: 'empty_completion', message: 'No answer.' };
     return { text: full, truncated: r.stop_reason === 'max_tokens', modelTierApplied: 'default' };
   }
-  return { text: full || '(troppi passaggi: chiedi qualcosa di più specifico)', truncated: true, modelTierApplied: 'default' };
+  return { text: full || '(too many steps: ask something more specific)', truncated: true, modelTierApplied: 'default' };
 }
 sample.limits = async () => ({ maxPromptBytes: 262144, tools: { maxCount: 16 }, modelTiers: ['default'] });
 sample.json = async (input, opts) => {
   const { text } = await sample(input, opts);
   const m = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/[[{][\s\S]*[\]}]/);
-  try { return JSON.parse(m ? (m[1] || m[0]) : text); } catch { throw { code: 'invalid_json', message: 'Risposta non in JSON', text }; }
+  try { return JSON.parse(m ? (m[1] || m[0]) : text); } catch { throw { code: 'invalid_json', message: 'Response is not JSON', text }; }
 };
 
 window.claude = { use: async name => (name === 'desktop' ? DESKTOP : name === 'sample' ? sample : null) };

@@ -1,6 +1,6 @@
-# Compila KubeDesk per macOS (Apple Silicon e Intel) e Linux (AppImage e .deb)
-# e pubblica i file in una Release di GitHub.
-# Parte quando fai push di un tag che inizia con "v" (es. v1.0.3).
+# Builds KubeDesk for macOS (Apple Silicon and Intel), Linux (AppImage and .deb) and Windows (NSIS)
+# and publishes the files in a GitHub Release.
+# Runs when you push a tag that starts with "v" (e.g. v1.0.3).
 name: Release
 
 on:
@@ -23,28 +23,28 @@ jobs:
             target: --mac dmg
           - os: ubuntu-latest     # Linux x64
             target: --linux AppImage deb
-          - os: windows-2022      # Windows x64 (richiede WSL2 sul PC di chi la usa). Non windows-latest: ha Visual Studio 2026, che il node-gyp usato per compilare il terminale non riconosce
+          - os: windows-2022      # Windows x64 (needs WSL2 on the user's PC). Not windows-latest: it has Visual Studio 2026, which the node-gyp used to build the terminal does not detect
             target: --win nsis
     runs-on: ${{ matrix.os }}
     env:
-      # Firma e notarizzazione Apple: attive solo se nel repository ci sono i segreti (vedi README)
+      # Apple signing and notarization: enabled only if the repository has the secrets (see README)
       HAS_SIGNING: ${{ secrets.MAC_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # node-gyp (usato per compilare il terminale) ha bisogno di distutils, rimosso da Python 3.12
+      # node-gyp (used to build the terminal) needs distutils, removed in Python 3.12
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: npm ci
-      - name: Build (senza firma)
+      - name: Build (unsigned)
         if: runner.os != 'macOS' || env.HAS_SIGNING != 'true'
         run: npx electron-builder ${{ matrix.target }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-      - name: Build firmata e notarizzata (macOS)
+      - name: Signed and notarized build (macOS)
         if: runner.os == 'macOS' && env.HAS_SIGNING == 'true'
         run: npx electron-builder ${{ matrix.target }} --publish never -c.mac.notarize=true
         env:
@@ -64,7 +64,7 @@ jobs:
 
   release:
     needs: build
-    # Pubblica anche se una piattaforma fallisce (es. nessun runner macOS arm64 libero): i file mancanti si aggiungono rilanciando quel lavoro
+    # Publishes even if one platform fails (e.g. no macOS arm64 runner available): re-run that job to add the missing files
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
@@ -77,9 +77,9 @@ jobs:
           files: pkg/*
           generate_release_notes: true
           body: |
-            **macOS**: `KubeDesk-arm64.dmg` per i Mac con chip Apple, `KubeDesk-x64.dmg` per i Mac Intel.
-            App non firmata: al primo avvio tasto destro → Apri. Se macOS dice che è danneggiata: `xattr -cr /Applications/KubeDesk.app`
+            **macOS**: `KubeDesk-arm64.dmg` for Macs with Apple silicon, `KubeDesk-x64.dmg` for Intel Macs.
+            Unsigned app: on first launch right-click → Open. If macOS says it is damaged: `xattr -cr /Applications/KubeDesk.app`
 
-            **Windows**: `KubeDesk-Setup-x64.exe`. Richiede WSL2 con una distribuzione Linux (es. Ubuntu) e le CLI installate dentro WSL. App non firmata: se compare "Windows ha protetto il PC", scegli Ulteriori informazioni → Esegui comunque.
+            **Windows**: `KubeDesk-Setup-x64.exe`. Requires WSL2 with a Linux distribution (e.g. Ubuntu) and the CLIs installed inside WSL. Unsigned app: if "Windows protected your PC" appears, choose More info → Run anyway.
 
-            **Linux**: `KubeDesk-x64.AppImage` (rendilo eseguibile con `chmod +x` e avvialo) oppure `KubeDesk-x64.deb` (`sudo apt install ./KubeDesk-x64.deb`).
+            **Linux**: `KubeDesk-x64.AppImage` (make it executable with `chmod +x` and run it) or `KubeDesk-x64.deb` (`sudo apt install ./KubeDesk-x64.deb`).

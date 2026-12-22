@@ -1,4 +1,4 @@
-// Copia xterm nella cartella dell'app, così il terminale non dipende da internet.
+// Copies xterm into the app folder, so the terminal does not depend on the internet.
 const fs = require('fs');
 const path = require('path');
 const dest = path.join(__dirname, '..', 'app', 'vendor');

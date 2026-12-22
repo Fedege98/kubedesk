@@ -1,6 +1,6 @@
-// KubeDesk - processo principale Electron.
-// Implementa le funzioni di sistema che la pagina usa (comandi, terminale, file, menu)
-// e la chiamata all'API di Anthropic per la chat.
+// KubeDesk - Electron main process.
+// Implements the system functions the page uses (commands, terminal, files, menus)
+// and the Anthropic API call for the chat.
 const { app, BrowserWindow, ipcMain, Menu, nativeImage, shell, Notification, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -9,7 +9,7 @@ const os = require('os');
 const cp = require('child_process');
 
 let pty = null;
-try { pty = require('node-pty'); } catch (e) { console.error('node-pty non disponibile:', e.message); }
+try { pty = require('node-pty'); } catch (e) { console.error('node-pty not available:', e.message); }
 
 const HOME = os.homedir();
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
@@ -18,7 +18,7 @@ const procs = new Map();
 const ptys = new Map();
 const aborts = new Map();
 
-// Le app avviate dal Finder hanno un PATH minimo: aggiungo le cartelle di Homebrew.
+// Apps launched from Finder get a minimal PATH: add the Homebrew folders.
 process.env.PATH = [...new Set([...(process.env.PATH || '').split(':'), '/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin', '/snap/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])]
   .filter(Boolean).join(':');
 
@@ -42,18 +42,18 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: false, nodeIntegration: false, sandbox: false },
   });
   win.loadFile(path.join(__dirname, 'app', 'index.html'));
-  // I link (es. localhost:8080 dei port-forward) si aprono nel browser predefinito.
+  // Links (e.g. localhost:8080 from port-forwards) open in the default browser.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   win.on('closed', () => { killAll(); win = null; });
 }
 
 /* ---------- Windows: tutto gira dentro WSL2 ---------- */
-// Su Windows ogni comando, processo, terminale e file passa da WSL2: l'app si comporta come la versione Linux.
+// On Windows every command, process, terminal and file goes through WSL2: the app behaves like the Linux version.
 const IS_WIN = process.platform === 'win32';
 const shq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
 const wslDistroArgs = () => { const d = String(readCfg().wslDistro || '').trim(); return d ? ['-d', d] : []; };
-// Il comando arriva a WSL in una variabile d'ambiente (condivisa con WSLENV), così non passa dalle regole di quoting di Windows
+// The command reaches WSL in an environment variable (shared via WSLENV), so it avoids Windows quoting rules
 function launch(command, extraEnv) {
   if (!IS_WIN) return { file: '/bin/sh', args: ['-c', command], env: { ...process.env, ...(extraEnv || {}) } };
   const exports = Object.entries(extraEnv || {}).map(([k, v]) => `export ${k}=${shq(v)}; `).join('');
@@ -75,7 +75,7 @@ function runCmd(command, o = {}) {
     child.stderr.on('data', d => { if (err.length < MAX) err += d; else truncated = true; });
     const timer = o.timeout ? setTimeout(() => { try { child.kill('SIGKILL'); } catch {} }, o.timeout) : null;
     const finish = r => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(r); };
-    child.on('error', x => finish({ stdout: out, stderr: err + (IS_WIN && x.code === 'ENOENT' ? 'WSL non trovato (wsl.exe)' : x.message), code: -1, signal: null, truncated }));
+    child.on('error', x => finish({ stdout: out, stderr: err + (IS_WIN && x.code === 'ENOENT' ? 'WSL not found (wsl.exe)' : x.message), code: -1, signal: null, truncated }));
     child.on('close', (code, signal) => finish({ stdout: out, stderr: err, code, signal, truncated }));
     child.stdin.on('error', () => {});
     const input = toInput(o.input);
@@ -102,13 +102,13 @@ ipcMain.on('spawn', (e, id, command, args, o = {}) => {
   child.on('error', x => send('proc', { id, type: 'error', message: x.message }));
   child.on('close', (code, signal) => { procs.delete(id); send('proc', { id, type: 'exit', code, signal }); });
 });
-ipcMain.handle('proc-kill', (e, id, sig) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: processo già terminato'); p.kill(sig || 'SIGTERM'); });
-ipcMain.handle('proc-stdin', (e, id, data) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: processo già terminato'); p.stdin.write(toInput(data)); });
+ipcMain.handle('proc-kill', (e, id, sig) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: process already exited'); p.kill(sig || 'SIGTERM'); });
+ipcMain.handle('proc-stdin', (e, id, data) => { const p = procs.get(id); if (!p) throw new Error('ESRCH: process already exited'); p.stdin.write(toInput(data)); });
 ipcMain.handle('proc-stdin-end', (e, id) => { const p = procs.get(id); if (p) p.stdin.end(); });
 
 /* ---------- terminale ---------- */
 ipcMain.on('pty-spawn', (e, id, file, args, o = {}) => {
-  if (!pty) { send('pty', { id, type: 'error', message: 'ENOSYS: node-pty non disponibile' }); return; }
+  if (!pty) { send('pty', { id, type: 'error', message: 'ENOSYS: node-pty not available' }); return; }
   try {
     let p;
     const base = { name: 'xterm-256color', cols: o.cols || 100, rows: o.rows || 30 };
@@ -126,7 +126,7 @@ ipcMain.on('pty-spawn', (e, id, file, args, o = {}) => {
     p.onExit(({ exitCode }) => { ptys.delete(id); send('pty', { id, type: 'exit', exitCode }); });
   } catch (x) { send('pty', { id, type: 'error', message: x.message }); }
 });
-ipcMain.handle('pty-write', (e, id, d) => { const p = ptys.get(id); if (!p) throw new Error('ESRCH: terminale chiuso'); p.write(d); });
+ipcMain.handle('pty-write', (e, id, d) => { const p = ptys.get(id); if (!p) throw new Error('ESRCH: terminal closed'); p.write(d); });
 ipcMain.handle('pty-resize', (e, id, c, r) => { const p = ptys.get(id); if (p) p.resize(Math.max(2, c | 0), Math.max(1, r | 0)); });
 ipcMain.handle('pty-kill', (e, id) => { const p = ptys.get(id); if (p) { p.kill(); ptys.delete(id); } });
 
@@ -147,7 +147,7 @@ const FS = {
   copyFile: (a, b) => fsp.copyFile(expand(a), expand(b)),
   realpath: p => fsp.realpath(expand(p)),
 };
-// Su Windows i file stanno nel filesystem di WSL (stessa home dei comandi), letti e scritti con comandi di shell
+// On Windows files live in the WSL filesystem (same home as the commands), read and written with shell commands
 const wp = p => { p = String(p); return p === '~' ? '"$HOME"' : p.startsWith('~/') ? '"$HOME"/' + shq(p.slice(2)) : p.startsWith('/') ? shq(p) : '"$HOME"/' + shq(p); };
 async function wsh(cmd, input) {
   const r = await runCmd(cmd, { input, timeout: 60000 });
@@ -176,11 +176,11 @@ ipcMain.handle('os', async (e, m) => {
   const info = { platform: IS_WIN ? 'linux' : process.platform, arch: process.arch, release: os.release(), hostname: os.hostname(), homedir: IS_WIN ? wslHome : HOME, tmpdir: IS_WIN ? '/tmp' : os.tmpdir(), username: os.userInfo().username, cpus: os.cpus().length, totalmem: os.totalmem(), uptime: os.uptime() };
   return m === 'info' ? info : info[m];
 });
-// Stato di WSL2 (solo Windows): presente, versione 2, distribuzione, kubectl installato
+// WSL2 status (Windows only): present, version 2, distribution, kubectl installed
 ipcMain.handle('wsl-status', async () => {
   if (!IS_WIN) return { ok: true, native: true };
   const r = await runCmd('uname -r; echo "${WSL_DISTRO_NAME:-}"; command -v kubectl || true', { timeout: 30000 });
-  if (r.code !== 0) return { ok: false, error: (r.stderr || '').replace(/\0/g, '').trim() || 'WSL non risponde' };
+  if (r.code !== 0) return { ok: false, error: (r.stderr || '').replace(/\0/g, '').trim() || 'WSL is not responding' };
   const [kernel = '', distro = '', kubectl = ''] = r.stdout.split('\n').map(s => s.trim());
   return { ok: true, wsl2: /WSL2/i.test(kernel), kernel, distro, kubectl, distroSetting: readCfg().wslDistro || '' };
 });
@@ -249,7 +249,7 @@ ipcMain.handle('ollama-models', async (e, url) => {
   } catch (x) { return { error: x.message }; }
 });
 
-// Converte una richiesta in stile Anthropic Messages nel formato OpenAI (usato da Ollama) e la risposta all'indietro
+// Converts an Anthropic Messages-style request to the OpenAI format (used by Ollama), and the response back
 function toOpenAI(body) {
   const messages = [];
   for (const m of body.messages || []) {
@@ -283,7 +283,7 @@ ipcMain.handle('anthropic', async (e, reqId, body) => {
   const ctl = new AbortController(); aborts.set(reqId, ctl);
   try {
     if (provider === 'ollama') {
-      if (!c.ollamaModel) return { error: { status: 400, type: 'no_model', message: 'Scegli un modello Ollama nelle impostazioni della chat.' } };
+      if (!c.ollamaModel) return { error: { status: 400, type: 'no_model', message: 'Choose an Ollama model in the chat settings.' } };
       const r = await fetch((c.ollamaUrl || 'http://localhost:11434') + '/v1/chat/completions', {
         method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model: c.ollamaModel, ...toOpenAI(body) }),
@@ -293,7 +293,7 @@ ipcMain.handle('anthropic', async (e, reqId, body) => {
       return fromOpenAI(j);
     }
     const key = getKey();
-    if (!key) return { error: { status: 401, type: 'no_key', message: 'Chiave API Anthropic non impostata.' } };
+    if (!key) return { error: { status: 401, type: 'no_key', message: 'Anthropic API key not set.' } };
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal: ctl.signal,
       headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -303,7 +303,7 @@ ipcMain.handle('anthropic', async (e, reqId, body) => {
     if (!r.ok) return { error: { status: r.status, type: j.error?.type || 'http_error', message: j.error?.message || 'HTTP ' + r.status } };
     return j;
   } catch (x) {
-    return { error: { status: 0, type: x.name === 'AbortError' ? 'cancelled' : 'network', message: provider === 'ollama' && x.name !== 'AbortError' ? 'Ollama non raggiungibile (' + x.message + '). È avviato?' : x.message } };
+    return { error: { status: 0, type: x.name === 'AbortError' ? 'cancelled' : 'network', message: provider === 'ollama' && x.name !== 'AbortError' ? 'Ollama unreachable (' + x.message + '). Is it running?' : x.message } };
   } finally { aborts.delete(reqId); }
 });
 ipcMain.handle('anthropic-abort', (e, reqId) => { const c = aborts.get(reqId); if (c) c.abort(); });

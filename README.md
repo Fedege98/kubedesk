@@ -2,238 +2,238 @@
 
 <h1 align="center">KubeDesk</h1>
 
-<p align="center">Console desktop per macOS, Linux e Windows (con WSL2) per gestire cluster Kubernetes: kind, EKS, AKS, GKE o qualsiasi kubeconfig.</p>
+<p align="center">Desktop console for macOS, Linux and Windows (with WSL2) to manage Kubernetes clusters: kind, EKS, AKS, GKE or any kubeconfig.</p>
 
 <p align="center">
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-arm64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Apple_Silicon-111214?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac con chip Apple"></a>
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.dmg"><img src="https://img.shields.io/badge/Scarica_per_Mac-Intel-5d6066?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica per Mac Intel"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-arm64.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-Apple_Silicon-111214?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac with Apple silicon"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.dmg"><img src="https://img.shields.io/badge/Download_for_Mac-Intel-5d6066?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Intel Mac"></a>
   <br>
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.AppImage"><img src="https://img.shields.io/badge/Scarica_per_Linux-AppImage-ff4f00?style=for-the-badge&logo=linux&logoColor=white" alt="Scarica per Linux (AppImage)"></a>
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.deb"><img src="https://img.shields.io/badge/Scarica_per_Linux-.deb-ff4f00?style=for-the-badge&logo=debian&logoColor=white" alt="Scarica per Linux (.deb)"></a>
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-Setup-x64.exe"><img src="https://img.shields.io/badge/Scarica_per_Windows-WSL2-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Scarica per Windows (richiede WSL2)"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.AppImage"><img src="https://img.shields.io/badge/Download_for_Linux-AppImage-ff4f00?style=for-the-badge&logo=linux&logoColor=white" alt="Download for Linux (AppImage)"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-x64.deb"><img src="https://img.shields.io/badge/Download_for_Linux-.deb-ff4f00?style=for-the-badge&logo=debian&logoColor=white" alt="Download for Linux (.deb)"></a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest/download/KubeDesk-Setup-x64.exe"><img src="https://img.shields.io/badge/Download_for_Windows-WSL2-0078d4?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows (requires WSL2)"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Fedege98/kubedesk/releases/latest">Ultima versione</a> · <a href="https://github.com/Fedege98/kubedesk/releases">Tutte le versioni</a>
+  <a href="https://github.com/Fedege98/kubedesk/releases/latest">Latest version</a> · <a href="https://github.com/Fedege98/kubedesk/releases">All versions</a>
 </p>
 
-## Installazione
+## Installation
 
 ### macOS
 
-1. Scarica il `.dmg` per il tuo Mac (menu Apple → *Informazioni su questo Mac*: "Chip Apple" o "Intel").
-2. Aprilo e trascina **KubeDesk** in *Applicazioni*.
-3. Al primo avvio: tasto destro sull'app → **Apri** → **Apri** (l'app non è firmata da Apple).
-4. Se macOS dice che è "danneggiata", esegui una volta nel Terminale: `xattr -cr /Applications/KubeDesk.app`
+1. Download the `.dmg` for your Mac (Apple menu → *About This Mac*: "Apple" chip or "Intel").
+2. Open it and drag **KubeDesk** into *Applications*.
+3. On first launch: right-click the app → **Open** → **Open** (the app is not signed by Apple).
+4. If macOS says the app is "damaged", run this once in Terminal: `xattr -cr /Applications/KubeDesk.app`
 
-Per una versione precedente: `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` (cambia il numero di versione).
+For an older version: `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` (change the version number).
 
 ### Linux
 
-- **AppImage** (qualsiasi distribuzione):
+- **AppImage** (any distribution):
   ```bash
   chmod +x KubeDesk-x64.AppImage
   ./KubeDesk-x64.AppImage
   ```
-  Su Ubuntu 22.04 e successive può servire `sudo apt install libfuse2`.
-- **.deb** (Debian, Ubuntu e derivate):
+  On Ubuntu 22.04 and later you may need `sudo apt install libfuse2`.
+- **.deb** (Debian, Ubuntu and derivatives):
   ```bash
   sudo apt install ./KubeDesk-x64.deb
   ```
 
-Su Linux l'app cerca le CLI in `/usr/local/bin`, `/usr/bin`, `/home/linuxbrew/.linuxbrew/bin` e `/snap/bin`.
+On Linux the app looks for the CLIs in `/usr/local/bin`, `/usr/bin`, `/home/linuxbrew/.linuxbrew/bin` and `/snap/bin`.
 
-### Windows (con WSL2)
+### Windows (with WSL2)
 
-Su Windows KubeDesk esegue kubectl, helm, kind e il terminale **dentro WSL2**, il Linux integrato in Windows.
+On Windows, KubeDesk runs kubectl, helm, kind and the terminal **inside WSL2**, the Linux built into Windows.
 
-1. Se non hai WSL2: apri PowerShell come amministratore, esegui `wsl --install` e riavvia. Poi apri **Ubuntu** dal
-   menu Start una volta per creare l'utente.
-2. Dentro WSL installa le CLI che ti servono (almeno `kubectl`) e metti il kubeconfig in `~/.kube/config` di WSL.
-   Per i cluster kind serve Docker: Docker Desktop con l'integrazione WSL attiva, oppure Docker installato in WSL.
-3. Scarica ed esegui `KubeDesk-Setup-x64.exe`. L'app non è firmata: se compare "Windows ha protetto il PC",
-   scegli *Ulteriori informazioni* → *Esegui comunque*.
+1. If you don't have WSL2: open PowerShell as administrator, run `wsl --install` and restart. Then open **Ubuntu** from
+   the Start menu once to create your user.
+2. Inside WSL install the CLIs you need (at least `kubectl`) and put your kubeconfig in WSL's `~/.kube/config`.
+   kind clusters need Docker: Docker Desktop with WSL integration enabled, or Docker installed in WSL.
+3. Download and run `KubeDesk-Setup-x64.exe`. The app is not signed: if "Windows protected your PC" appears,
+   choose *More info* → *Run anyway*.
 
-Se hai più distribuzioni WSL, scegli quella da usare in *Impostazioni → Cluster, kind e CLI → WSL*.
-I port-forward restano raggiungibili da Windows su `localhost`, grazie all'inoltro delle porte di WSL2.
+If you have several WSL distributions, pick the one to use in *Settings → Clusters, kind and CLI → WSL*.
+Port-forwards stay reachable from Windows on `localhost`, thanks to WSL2 port forwarding.
 
-## Cosa fa
+## Features
 
-- **Cluster:** panoramica, nodi, namespace, eventi e risorse custom (CRD) con le colonne definite dalla CRD.
-  Le tabelle si aggiornano in tempo reale (`kubectl get --watch`) e reggono anche migliaia di elementi.
-- **Workload, rete, configurazione:** pod, deployment, statefulset, daemonset, job, cronjob, service, ingress,
-  configmap, secret, PVC e PV, con YAML (e differenze prima di applicare), describe, log, shell nei pod.
-- **Helm:** release, valori, upgrade, cronologia e rollback; catalogo con repository e installazione.
-- **Monitoraggio:** uso di CPU e memoria per nodo, namespace e pod; Prometheus con query PromQL e grafici; Grafana.
-- **AI:** chat che legge il cluster in sola lettura e propone le modifiche come comandi da approvare (per `apply`
-  mostra le differenze); **Diagnostica** in un clic sui pod e deployment con problemi; **Spiega** su eventi e YAML;
-  oscuramento automatico di password, token e chiavi. Funziona con Claude o con un modello locale tramite Ollama.
-- **Sviluppo locale:** cluster kind con registry locale, metrics-server e porte 80/443; **Build e deploy** da una
-  cartella con Dockerfile al cluster in un clic; port-forward salvati che si riconnettono da soli.
-- **Sicurezza:** contesti di produzione evidenziati, con conferma scrivendo il nome del contesto; modalità
-  **sola lettura** per contesto; registro di ogni modifica in `~/.kubedesk/audit.log`.
-- **Cloud:** aggiunta guidata di cluster EKS, AKS e GKE e installazione delle CLI.
-- **Terminale** integrato a schede e avviso quando esce una nuova versione.
+- **Cluster:** overview, nodes, namespaces, events and custom resources (CRDs) with the columns the CRD defines.
+  Tables update live (`kubectl get --watch`) and handle thousands of items.
+- **Workloads, network, config:** pods, deployments, statefulsets, daemonsets, jobs, cronjobs, services, ingresses,
+  configmaps, secrets, PVCs and PVs, with YAML (and a diff before applying), describe, logs, shell into pods.
+- **Helm:** releases, values, upgrade, history and rollback; catalog with repositories and install.
+- **Monitoring:** CPU and memory usage per node, namespace and pod; Prometheus with PromQL queries and charts; Grafana.
+- **AI:** a chat that reads the cluster read-only and proposes changes as commands for you to approve (for `apply`
+  it shows the diff); one-click **Diagnose** on failing pods and deployments; **Explain** on events and YAML;
+  automatic redaction of passwords, tokens and keys. Works with Claude or with a local model through Ollama.
+- **Local development:** kind clusters with a local registry, metrics-server and ports 80/443; one-click
+  **Build and deploy** from a folder with a Dockerfile to the cluster; saved port-forwards that reconnect by themselves.
+- **Safety:** production contexts highlighted, with confirmation by typing the context name; **read-only** mode
+  per context; every change recorded in `~/.kubedesk/audit.log`.
+- **Cloud:** guided setup of EKS, AKS and GKE clusters and installation of the CLIs.
+- Built-in tabbed **terminal**, and a notice when a new version is out.
 
-## Sviluppo
+## Development
 
-### Requisiti sul Mac
+### Requirements on the Mac
 
-- **Node.js 20 o successivo** (`brew install node`)
-- **Xcode Command Line Tools** (`xcode-select --install`): servono per compilare il terminale (`node-pty`)
-- Per usare l'app: `kubectl`, e a seconda dei casi `helm`, `kind`, `aws`, `az`, `kubelogin`, `gcloud`
-  (l'app li cerca in `/opt/homebrew/bin` e `/usr/local/bin`; da *Impostazioni → Cluster, kind e CLI* puoi installarli)
+- **Node.js 20 or later** (`brew install node`)
+- **Xcode Command Line Tools** (`xcode-select --install`): needed to build the terminal (`node-pty`)
+- To use the app: `kubectl`, and depending on your setup `helm`, `kind`, `aws`, `az`, `kubelogin`, `gcloud`
+  (the app looks for them in `/opt/homebrew/bin` and `/usr/local/bin`; you can install them from *Settings → Clusters, kind and CLI*)
 
-## Provarla senza creare il dmg
+## Run it without building the dmg
 
 ```bash
 npm install
 npm start
 ```
 
-## Creare il .dmg
+## Build the .dmg
 
 ```bash
 npm install
 npm run dist
 ```
 
-Il file `KubeDesk-1.0.0*.dmg` compare nella cartella `dist/`. Viene creato per l'architettura del Mac
-su cui lo compili (Apple Silicon o Intel).
+The `KubeDesk-*.dmg` file appears in the `dist/` folder. It is built for the architecture of the Mac
+you build it on (Apple silicon or Intel).
 
-### Primo avvio (app non firmata)
+### First launch (unsigned app)
 
-L'app non è firmata con un certificato Apple Developer, quindi macOS la blocca al primo avvio:
+The app is not signed with an Apple Developer certificate, so macOS blocks it on first launch:
 
-1. Trascina **KubeDesk** in *Applicazioni*.
-2. Tasto destro sull'app → **Apri** → **Apri**.
-3. Se macOS dice che l'app è "danneggiata", esegui una volta:
+1. Drag **KubeDesk** into *Applications*.
+2. Right-click the app → **Open** → **Open**.
+3. If macOS says the app is "damaged", run once:
    ```bash
    xattr -cr /Applications/KubeDesk.app
    ```
 
-Per distribuirla senza questi passaggi serve un account Apple Developer: imposta `mac.identity`
-in `package.json` e la notarizzazione di electron-builder.
+To distribute it without these steps you need an Apple Developer account: set `mac.identity`
+in `package.json` and electron-builder notarization.
 
-## Compilare per Linux con Docker
+## Build for Linux with Docker
 
-Il `Dockerfile` compila AppImage e `.deb` dentro un container, senza installare Node.js o altri strumenti:
+The `Dockerfile` builds the AppImage and `.deb` inside a container, without installing Node.js or other tools:
 
 ```bash
 docker build --target out --output dist-linux .
 ```
 
-I pacchetti compaiono in `dist-linux/`. Su un Mac con chip Apple ottieni pacchetti arm64; per quelli x64
-aggiungi `--platform linux/amd64` (più lento, perché emulato).
+The packages appear in `dist-linux/`. On a Mac with Apple silicon you get arm64 packages; for x64 ones
+add `--platform linux/amd64` (slower, because it is emulated).
 
-Senza Docker, su una macchina Linux: `npm install && npm run dist:linux`.
+Without Docker, on a Linux machine: `npm install && npm run dist:linux`.
 
-Per Windows, su un PC Windows con Node.js, Python 3.11 e gli strumenti di compilazione di Visual Studio:
-`npm install && npm run dist:win` (l'installer esce in `dist/KubeDesk-Setup-x64.exe`).
+For Windows, on a Windows PC with Node.js, Python 3.11 and the Visual Studio build tools:
+`npm install && npm run dist:win` (the installer ends up in `dist/KubeDesk-Setup-x64.exe`).
 
-## Chat e modelli AI
+## Chat and AI models
 
-Nell'app desktop, dalla chat premi **Modello AI** e scegli:
+In the desktop app, press **AI model** in the chat and choose:
 
-- **Claude (API Anthropic):** incolla una chiave API creata su platform.claude.com → Settings → API keys. La chiave
-  resta solo sul computer, cifrata; le richieste sono a carico di chi la usa.
-- **Modello locale (Ollama):** con [Ollama](https://ollama.com) avviato, scegli un modello installato. I dati del
-  cluster non escono dal computer. Serve un modello che supporti gli strumenti (tool calling).
+- **Claude (Anthropic API):** paste an API key created at platform.claude.com → Settings → API keys. The key
+  stays on the computer only, encrypted; requests are billed to whoever uses it.
+- **Local model (Ollama):** with [Ollama](https://ollama.com) running, choose an installed model. Cluster data
+  never leaves the computer. The model must support tool calling.
 
-Prima di inviare qualcosa al modello, l'app oscura password, token, chiavi private e credenziali negli URL
-(disattivabile in *Impostazioni → Sicurezza*). Il contenuto dei Secret non viene mai letto dalla chat.
+Before sending anything to the model, the app redacts passwords, tokens, private keys and credentials in URLs
+(can be turned off in *Settings → Safety*). The chat never reads the contents of Secrets.
 
-## Pubblicarla su GitHub
+## Publishing on GitHub
 
-Il workflow `.github/workflows/release.yml` compila su GitHub il `.dmg` per Mac Apple Silicon (`macos-15`)
-e Intel (`macos-15-intel`), l'AppImage e il `.deb` per Linux (`ubuntu-latest`) e l'installer per Windows (`windows-2022`, perché il runner `windows-latest` ha Visual Studio 2026 e il node-gyp attuale non lo riconosce), e lo pubblica nelle *Releases* ogni volta che fai push di un tag `v…`.
-I file hanno nomi fissi (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), così i pulsanti in cima a questo README
-scaricano sempre l'ultima versione.
+The `.github/workflows/release.yml` workflow builds on GitHub the `.dmg` for Macs with Apple silicon (`macos-15`)
+and Intel (`macos-15-intel`), the AppImage and `.deb` for Linux (`ubuntu-latest`) and the Windows installer (`windows-2022`, because the `windows-latest` runner has Visual Studio 2026, which the current node-gyp does not detect), and publishes them in *Releases* every time you push a `v…` tag.
+The files have fixed names (`KubeDesk-arm64.dmg`, `KubeDesk-x64.dmg`), so the buttons at the top of this README
+always download the latest version.
 
-### Nuova versione
+### New version
 
 ```bash
 git add .
-git commit -m "Descrizione delle modifiche"
-npm version patch          # 1.0.1 → 1.0.2: aggiorna package.json, fa il commit e crea il tag
-git push --follow-tags     # parte la compilazione (circa 10 minuti)
+git commit -m "Description of the changes"
+npm version patch          # 1.0.1 → 1.0.2: updates package.json, commits and creates the tag
+git push --follow-tags     # starts the build (about 10 minutes)
 gh run watch
 ```
 
-`npm version minor` passa a 1.1.0, `npm version major` a 2.0.0. Usa sempre `npm version`: il numero nel
-`package.json` e quello del tag devono coincidere.
+`npm version minor` goes to 1.1.0, `npm version major` to 2.0.0. Always use `npm version`: the number in
+`package.json` and the tag must match.
 
-### Firma e notarizzazione Apple (opzionale)
+### Apple signing and notarization (optional)
 
-Senza firma, al primo avvio macOS chiede di aprire l'app con tasto destro → Apri. Con un account Apple Developer
-il workflow firma e notarizza da solo i `.dmg`: aggiungi questi segreti in *Settings → Secrets and variables →
-Actions* del repository:
+Without signing, macOS asks on first launch to open the app with right-click → Open. With an Apple Developer account
+the workflow signs and notarizes the `.dmg` files by itself: add these secrets in the repository's *Settings → Secrets and variables →
+Actions*:
 
-| Segreto | Contenuto |
+| Secret | Content |
 |---|---|
-| `MAC_CERT_P12` | Il certificato "Developer ID Application" esportato in `.p12`, codificato in base64 (`base64 -i cert.p12 \| pbcopy`) |
-| `MAC_CERT_PASSWORD` | La password scelta durante l'esportazione del `.p12` |
-| `APPLE_ID` | L'Apple ID dell'account sviluppatore |
-| `APPLE_APP_SPECIFIC_PASSWORD` | Una password specifica per app, da appleid.apple.com |
-| `APPLE_TEAM_ID` | Il Team ID dell'account sviluppatore |
+| `MAC_CERT_P12` | The "Developer ID Application" certificate exported as `.p12`, base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `MAC_CERT_PASSWORD` | The password chosen when exporting the `.p12` |
+| `APPLE_ID` | The Apple ID of the developer account |
+| `APPLE_APP_SPECIFIC_PASSWORD` | An app-specific password, from appleid.apple.com |
+| `APPLE_TEAM_ID` | The Team ID of the developer account |
 
-Se i segreti non ci sono, il workflow continua a produrre `.dmg` non firmati.
+Without the secrets, the workflow keeps producing unsigned `.dmg` files.
 
-### Link
+### Links
 
-| Cosa | Link |
+| What | Link |
 |---|---|
-| Ultima versione | `https://github.com/Fedege98/kubedesk/releases/latest` |
-| Versione precisa | `https://github.com/Fedege98/kubedesk/releases/tag/v1.0.1` |
-| Download diretto di una versione | `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` |
-| Tutte le versioni | `https://github.com/Fedege98/kubedesk/releases` |
+| Latest version | `https://github.com/Fedege98/kubedesk/releases/latest` |
+| Specific version | `https://github.com/Fedege98/kubedesk/releases/tag/v1.0.1` |
+| Direct download of a version | `https://github.com/Fedege98/kubedesk/releases/download/v1.0.1/KubeDesk-arm64.dmg` |
+| All versions | `https://github.com/Fedege98/kubedesk/releases` |
 
-### Se la compilazione fallisce
+### If the build fails
 
 ```bash
-gh run list                  # elenco delle compilazioni
-gh run view --log-failed     # errore dell'ultima compilazione fallita
+gh run list                  # list of builds
+gh run view --log-failed     # error of the last failed build
 ```
 
-Dopo aver corretto e caricato il codice, ricrea il tag per ripartire (esempio con v1.0.1):
+After fixing and pushing the code, recreate the tag to start again (example with v1.0.1):
 
 ```bash
 git tag -d v1.0.1 && git push origin :refs/tags/v1.0.1
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-Il workflow usa Python 3.11: `node-gyp`, che compila il terminale (`node-pty`), ha bisogno del modulo
-`distutils`, rimosso da Python 3.12.
+The workflow uses Python 3.11: `node-gyp`, which builds the terminal (`node-pty`), needs the
+`distutils` module, removed in Python 3.12.
 
-## Struttura
+## Structure
 
-| File | Contenuto |
+| File | Content |
 |---|---|
-| `app/index.html` | Tutta l'interfaccia (la stessa pagina dell'app dentro Claude) |
-| `preload.js` | Ponte tra la pagina e il sistema: espone `window.claude.use("desktop" \| "sample")` |
-| `main.js` | Processo principale: comandi, terminale, file, menu, chiamate all'API di Anthropic |
-| `scripts/copy-vendor.js` | Copia xterm in `app/vendor` dopo `npm install` |
-| `build/icon.png` | Icona dell'app |
+| `app/index.html` | The whole interface (the same page as the app inside Claude) |
+| `preload.js` | Bridge between the page and the system: exposes `window.claude.use("desktop" \| "sample")` |
+| `main.js` | Main process: commands, terminal, files, menus, Anthropic API calls |
+| `scripts/copy-vendor.js` | Copies xterm into `app/vendor` after `npm install` |
+| `build/icon.png` | App icon |
 
-## Se `npm install` fallisce su node-pty
+## If `npm install` fails on node-pty
 
-- **`ModuleNotFoundError: No module named 'distutils'`**: il tuo Python è 3.12 o successivo. Installa setuptools
-  (`pip3 install setuptools`) oppure usa Python 3.11:
+- **`ModuleNotFoundError: No module named 'distutils'`**: your Python is 3.12 or later. Install setuptools
+  (`pip3 install setuptools`) or use Python 3.11:
   ```bash
   brew install python@3.11
   npm_config_python=$(brew --prefix python@3.11)/bin/python3.11 npm install
   ```
-- **Errori di compilazione (make, clang)**: installa gli Xcode Command Line Tools con `xcode-select --install`.
-- Se l'errore persiste, prova la versione più recente: `npm install node-pty@latest`.
+- **Build errors (make, clang)**: install the Xcode Command Line Tools with `xcode-select --install`.
+- If the error persists, try the latest version: `npm install node-pty@latest`.
 
-## Licenza
+## License
 
-KubeDesk è distribuito con la [PolyForm Noncommercial License 1.0.0](LICENSE).
+KubeDesk is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
 
-- **Gratis** per uso personale, studio, ricerca, progetti hobbistici e per organizzazioni no-profit,
-  scuole, università ed enti pubblici.
-- **Uso commerciale** (anche solo l'uso all'interno di un'azienda, la vendita o l'inclusione in un prodotto
-  o servizio a pagamento): serve una licenza commerciale separata. Contattami tramite
+- **Free** for personal use, study, research, hobby projects and for non-profit organizations,
+  schools, universities and public institutions.
+- **Commercial use** (including use inside a company, selling it, or including it in a paid product
+  or service) requires a separate commercial license. Contact me through
   [GitHub](https://github.com/Fedege98).
 
-Le versioni fino alla 1.0.2 erano state pubblicate con licenza MIT e restano utilizzabili con quei termini.
+Versions up to 1.0.2 were released under the MIT license and remain usable under those terms.
